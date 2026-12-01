@@ -1,4 +1,5 @@
 import SwiftUI
+import KeyboardShortcuts
 import XCTest
 import os
 @testable import ShortcutCycle
@@ -140,19 +141,43 @@ final class BackupBrowserReaderTests: XCTestCase {
         XCTAssertFalse(matchesAfterRemoval)
     }
 
-    func testRecoveryDateOnlyIncludesRestorableBackups() async throws {
+    func testRecoveryChoosesOlderRestorableFileAndSkipsConflictingAssignment() async throws {
         let directory = try temporaryDirectory()
         let reader = BackupBrowserReader()
-        let bad = directory.appendingPathComponent("backup bad.json")
-        try Data().write(to: bad)
-        let noDate = await reader.latestValidDate(in: directory)
-        XCTAssertNil(noDate)
+        let unreadable = directory.appendingPathComponent("backup unreadable.json")
+        try Data().write(to: unreadable)
+        let groups = [AppGroup(name: "One"), AppGroup(name: "Two")]
+        let f18 = ShortcutData(KeyboardShortcuts.Shortcut(.f18))
+        let conflicting = SettingsExport(groups: groups, shortcuts: [
+            groups[0].id.uuidString: f18, groups[1].id.uuidString: f18
+        ])
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let rejected = directory.appendingPathComponent("backup conflict.json")
+        try encoder.encode(conflicting).write(to: rejected)
+        let unusable = await reader.list(in: directory)
+        let missing = await reader.latestRestorable(in: unusable)
+        XCTAssertNil(missing)
 
         let good = directory.appendingPathComponent("backup good.json")
         try encodedBackup(named: "Work").write(to: good)
-        let expected = try good.resourceValues(forKeys: [.creationDateKey]).creationDate
-        let actual = await reader.latestValidDate(in: directory)
-        XCTAssertNotNil(actual)
-        XCTAssertEqual(actual, expected)
+        try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSince1970: 1_700_000_000)],
+                                              ofItemAtPath: good.path)
+        let candidates = await reader.list(in: directory)
+        XCTAssertEqual(candidates.last?.url.lastPathComponent, good.lastPathComponent)
+        let chosen = await reader.latestRestorable(in: candidates)
+        XCTAssertEqual(chosen, candidates.last)
+    }
+
+    func testSidebarRechecksUnselectedFilesWhenTheirContentsChange() async throws {
+        let dir = try temporaryDirectory()
+        let url = dir.appendingPathComponent("backup repaired.json")
+        try Data().write(to: url)
+        let reader = BackupBrowserReader()
+        let wasValid = await reader.isValid(url)
+        XCTAssertFalse(wasValid)
+        try encodedBackup(named: "Repaired").write(to: url, options: .atomic)
+        let repaired = await reader.isValid(url)
+        XCTAssertTrue(repaired)
     }
 }

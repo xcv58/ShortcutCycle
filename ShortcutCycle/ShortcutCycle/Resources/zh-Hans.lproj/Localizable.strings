@@ -208,3 +208,9 @@
 "Restore from %@?" = "从“%@”恢复？";
 "The backup changed. Review it again before restoring." = "备份已更改。请在恢复前重新查看。";
 "Latest backup: %@" = "最近的备份：%@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "同一群组被分配了不同的快捷键。";
+"Failed to import settings from %@: %@" = "无法从“%@”导入设置：%@";
+"Failed to restore backup from %@: %@" = "无法从“%@”恢复备份：%@";
+"URL Command Failed" = "URL 命令执行失败";

@@ -658,6 +658,7 @@ enum ShortcutCycleURLRouter {
     }
 
     private static func importSettings(from rawPath: String, store: GroupStore) {
+        let language = UserDefaults.standard.string(forKey: "selectedLanguage") ?? "system"
         let fileURL: URL
         switch URLCommandFileValidation.validateImportURL(rawPath: rawPath, home: sandboxHomeURL()) {
         case .success(let validatedURL):
@@ -684,7 +685,6 @@ enum ShortcutCycleURLRouter {
             case .applied:
                 break
             case .rejected(let rejection):
-                let language = UserDefaults.standard.string(forKey: "selectedLanguage") ?? "system"
                 presentURLCommandError(rejection.message { $0.localized(language: language) })
             case .recoveryPreservationFailed(let reason):
                 presentURLCommandError(reason)
@@ -692,7 +692,8 @@ enum ShortcutCycleURLRouter {
                 presentURLCommandError(SettingsExportError.invalidVersion.localizedDescription)
             }
         } catch {
-            presentURLCommandError("Failed to import settings from \(fileURL.path): \(error.localizedDescription)")
+            let reason = SettingsExportError.message(for: error, language: language)
+            presentURLCommandError(String(format: "Failed to import settings from %@: %@".localized(language: language), fileURL.path, reason))
         }
     }
 
@@ -751,7 +752,8 @@ enum ShortcutCycleURLRouter {
                 presentURLCommandError(SettingsExportError.invalidVersion.localizedDescription)
             }
         case .failure(let error):
-            presentURLCommandError("Failed to restore backup from \(backupURL.path): \(error.localizedDescription)")
+            let reason = SettingsExportError.message(for: error, language: language)
+            presentURLCommandError(String(format: "Failed to restore backup from %@: %@".localized(language: language), backupURL.path, reason))
         }
     }
 
@@ -814,10 +816,11 @@ enum ShortcutCycleURLRouter {
         print("URL command failed: \(message)")
 
         let alert = NSAlert()
-        alert.messageText = "URL Command Failed"
+        let language = UserDefaults.standard.string(forKey: "selectedLanguage") ?? "system"
+        alert.messageText = "URL Command Failed".localized(language: language)
         alert.informativeText = message
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "OK".localized(language: language))
         _ = alert.runModal()
     }
 

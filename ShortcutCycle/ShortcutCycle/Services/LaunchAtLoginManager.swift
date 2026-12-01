@@ -8,8 +8,10 @@ import SwiftUI
 final class LaunchAtLoginManager: ObservableObject {
     static let shared = LaunchAtLoginManager()
 
-    @Published private(set) var isEnabled: Bool
-    private let readStatus: () -> Bool
+    @Published private(set) var status: SMAppService.Status
+    var isEnabled: Bool { status == .enabled }
+
+    private let readStatus: () -> SMAppService.Status
     private let writeStatus: (Bool) throws -> Void
     private var activationObserver: AnyCancellable?
 
@@ -18,7 +20,7 @@ final class LaunchAtLoginManager: ObservableObject {
     #endif
 
     init(
-        readStatus: @escaping () -> Bool = { SMAppService.mainApp.status == .enabled },
+        readStatus: @escaping () -> SMAppService.Status = { SMAppService.mainApp.status },
         writeStatus: @escaping (Bool) throws -> Void = { enabled in
             if enabled {
                 try SMAppService.mainApp.register()
@@ -30,7 +32,7 @@ final class LaunchAtLoginManager: ObservableObject {
     ) {
         self.readStatus = readStatus
         self.writeStatus = writeStatus
-        self.isEnabled = readStatus()
+        self.status = readStatus()
         activationObserver = notificationCenter.publisher(for: NSApplication.didBecomeActiveNotification)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.refreshStatus() }
@@ -44,7 +46,10 @@ final class LaunchAtLoginManager: ObservableObject {
         #if DEBUG
         guard screenshotOverride == nil else { return }
         #endif
-        if readStatus() != enabled {
+        let current = readStatus()
+        // Approval controls eligibility to run; a pending service is already registered.
+        let isRegistered = current == .enabled || current == .requiresApproval
+        if isRegistered != enabled {
             do {
                 try writeStatus(enabled)
             } catch {
@@ -56,12 +61,12 @@ final class LaunchAtLoginManager: ObservableObject {
 
     func refreshStatus() {
         #if DEBUG
-        let current = screenshotOverride ?? readStatus()
+        let current = screenshotOverride.map { $0 ? SMAppService.Status.enabled : .notRegistered } ?? readStatus()
         #else
         let current = readStatus()
         #endif
-        if isEnabled != current {
-            isEnabled = current
+        if status != current {
+            status = current
         }
     }
 

@@ -1,5 +1,6 @@
 import AppKit
 import KeyboardShortcuts
+import ServiceManagement
 import SwiftUI
 import XCTest
 #if canImport(ShortcutCycleCore)
@@ -45,26 +46,50 @@ final class SettingsInteractionRegressionTests: XCTestCase {
 
     func testReadingLoginStatusNeverChangesSystemRegistration() async throws {
         let center = NotificationCenter()
-        var systemEnabled = false
+        var systemStatus = SMAppService.Status.notRegistered
         var writes: [Bool] = []
         let manager = LaunchAtLoginManager(
-            readStatus: { systemEnabled },
-            writeStatus: { writes.append($0); systemEnabled = $0 },
+            readStatus: { systemStatus },
+            writeStatus: { writes.append($0); systemStatus = $0 ? .enabled : .notRegistered },
             notificationCenter: center
         )
-        systemEnabled = true
+        systemStatus = .enabled
         center.post(name: NSApplication.didBecomeActiveNotification, object: nil)
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertTrue(manager.isEnabled)
         XCTAssertTrue(writes.isEmpty)
 
-        systemEnabled = false
+        systemStatus = .notRegistered
         manager.refreshStatus()
         XCTAssertFalse(manager.enabledBinding.wrappedValue)
         manager.enabledBinding.wrappedValue = true
         manager.setEnabled(true)
         XCTAssertEqual(writes, [true])
         XCTAssertTrue(manager.isEnabled)
+    }
+
+    func testPendingApprovalIsAlreadyRegisteredAndCanBeCanceled() {
+        var systemStatus = SMAppService.Status.requiresApproval
+        var writes: [Bool] = []
+        let manager = LaunchAtLoginManager(
+            readStatus: { systemStatus },
+            writeStatus: { writes.append($0); systemStatus = $0 ? .requiresApproval : .notRegistered },
+            notificationCenter: NotificationCenter()
+        )
+        XCTAssertEqual(manager.status, .requiresApproval)
+        XCTAssertFalse(manager.isEnabled)
+        manager.setEnabled(true)
+        manager.refreshStatus()
+        XCTAssertEqual(manager.status, .requiresApproval)
+        XCTAssertTrue(writes.isEmpty)
+        manager.setEnabled(false)
+        XCTAssertEqual(writes, [false])
+        XCTAssertEqual(manager.status, .notRegistered)
+        systemStatus = .notFound
+        manager.refreshStatus()
+        manager.setEnabled(false)
+        XCTAssertEqual(manager.status, .notFound)
+        XCTAssertEqual(writes, [false])
     }
 
     func testSuggestionRowQueriesAvailabilityOncePerRender() {
@@ -102,6 +127,12 @@ final class SettingsInteractionRegressionTests: XCTestCase {
         let snapshot = try SettingsExport.validate(data: Data(contentsOf: backup)).get()
         XCTAssertEqual(snapshot.settings?.showHUD, false)
         XCTAssertEqual(snapshot.groups.map(\.id), store.groups.map(\.id))
+    }
+
+    func testImportedConflictingGroupAssignmentsUseFrenchErrorMessage() {
+        let error = SettingsExportError.conflictingShortcutAssignments
+        XCTAssertEqual(SettingsExportError.message(for: error, language: "fr"),
+                       "Plusieurs raccourcis différents sont attribués au même groupe.")
     }
 
     func testURLRestoreConfirmationUsesSelectedFrenchLanguageAndFilename() {

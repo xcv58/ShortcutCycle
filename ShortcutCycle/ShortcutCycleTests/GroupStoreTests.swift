@@ -2,9 +2,8 @@ import XCTest
 import KeyboardShortcuts
 #if canImport(ShortcutCycleCore)
 @testable import ShortcutCycleCore
-#else
-@testable import ShortcutCycle
 #endif
+@testable import ShortcutCycle
 
 private final class FailingCreateDirectoryFileManager: FileManager {
     private let mockedAppSupportURL: URL
@@ -60,7 +59,7 @@ final class IsolatedAppSupportFileManager: FileManager {
 }
 
 @MainActor
-final class GroupStoreTests: XCTestCase {
+final class GroupStoreTests: IsolatedShortcutDefaultsTestCase {
 
     var userDefaults: UserDefaults!
     var store: GroupStore!
@@ -717,14 +716,13 @@ final class GroupStoreTests: XCTestCase {
         XCTAssertEqual(second, .saved)
     }
 
-    func testIdenticalBackupTimestampsPublishEveryDistinctCheckpoint() throws {
+    func testPublicationSlotsPreserveEveryDistinctCheckpoint() throws {
         let files = IsolatedAppSupportFileManager()
         defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
         let isolated = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
-        let fixedDate = Date(timeIntervalSinceReferenceDate: 123_456)
         let payloads = ["first", "second", "third"].map { Data($0.utf8) }
         for payload in payloads {
-            try isolated.writeBackup(payload, at: fixedDate)
+            try isolated.writeBackup(payload)
         }
         let urls = try FileManager.default.contentsOfDirectory(at: isolated.backupDirectory, includingPropertiesForKeys: nil)
         XCTAssertEqual(urls.count, payloads.count)
@@ -753,15 +751,61 @@ final class GroupStoreTests: XCTestCase {
         XCTAssertEqual(isolated.manualBackup(), .noChange)
     }
 
+    func testPublishedOrderDrivesBrowserRestoreDedupeAndRetentionAfterClockRollback() async throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let isolated = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
+        let group = try XCTUnwrap(isolated.groups.first)
+        let directory = isolated.backupDirectory
+        let date = Date().addingTimeInterval(-10)
+        let legacy = directory.appendingPathComponent("backup 2026-01-01 00-00-00.json")
+        try isolated.exportData().write(to: legacy)
+        try files.setAttributes([.creationDate: date.addingTimeInterval(600)], ofItemAtPath: legacy.path)
+        var checkpoints: [URL] = []
+        for name in ["First", "Second", "Third"] {
+            isolated.renameGroup(group, newName: name)
+            XCTAssertEqual(isolated.manualBackup(), .saved)
+            let latest = try URLCommandFileValidation.resolveBackupURL(target: nil, backupDirectory: directory, home: files.appSupportURL).get()
+            let timestamp = checkpoints.count == 2 ? date.addingTimeInterval(-60) : date
+            try files.setAttributes([.creationDate: timestamp], ofItemAtPath: latest.path)
+            checkpoints.append(latest)
+            XCTAssertEqual(isolated.manualBackup(), .noChange)
+        }
+
+        let expected = Array(checkpoints.reversed()) + [legacy]
+        let reader = BackupBrowserReader()
+        let listed = await reader.list(in: directory)
+        XCTAssertEqual(listed.map { $0.url.lastPathComponent }, expected.map(\.lastPathComponent))
+        let pair = await reader.pair(selected: listed[0].url, comparing: listed[1].url)
+        XCTAssertEqual(pair.0?.export.groups.first?.name, "Third")
+        XCTAssertEqual(pair.1?.export.groups.first?.name, "Second")
+        for (index, url) in expected.enumerated() {
+            let restored = try URLCommandFileValidation.resolveBackupURL(target: .index(index + 1), backupDirectory: directory, home: files.appSupportURL).get()
+            XCTAssertEqual(restored.lastPathComponent, url.lastPathComponent)
+        }
+        let restoredLegacy = try URLCommandFileValidation.resolveBackupURL(target: .name(legacy.lastPathComponent), backupDirectory: directory, home: files.appSupportURL).get()
+        XCTAssertEqual(restoredLegacy.lastPathComponent, legacy.lastPathComponent)
+        let history = expected.map { BackupRetention.TimedFile(url: $0, date: URLCommandFileValidation.creationDate(for: $0)) }
+        XCTAssertEqual(Set(BackupRetention.filesToDelete(from: history, maxCount: 2)), Set([legacy, checkpoints[0]]))
+    }
+
     func testFailedAtomicPublicationRemovesOnlyTheStagingFile() throws {
         let files = IsolatedAppSupportFileManager()
         defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
         let isolated = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
         let staged = isolated.backupDirectory.appendingPathComponent(".staged")
         try Data("checkpoint".utf8).write(to: staged)
-        // NAME_MAX forces the final rename to fail after staging succeeded.
-        XCTAssertThrowsError(try isolated.publishStagedBackup(staged, timestamp: String(repeating: "a", count: 256)))
-        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: isolated.backupDirectory.path).isEmpty)
+        // Exhausting the finite filename sequence must leave the last published file intact.
+        let lastName = "backup checkpoint-\(UInt64.max).json"
+        let last = isolated.backupDirectory.appendingPathComponent(lastName)
+        try Data("existing".utf8).write(to: last)
+        XCTAssertThrowsError(try isolated.publishStagedBackup(staged))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: isolated.backupDirectory.path), [lastName])
+        XCTAssertEqual(try Data(contentsOf: last), Data("existing".utf8))
+        try FileManager.default.removeItem(at: last)
+        // Missing stage fails the exclusive rename, a missing parent fails the lock.
+        XCTAssertThrowsError(try isolated.publishStagedBackup(staged))
+        XCTAssertThrowsError(try isolated.publishStagedBackup(staged.appendingPathComponent("missing")))
     }
 
     func testConfigurationChangesFlushLatestSettingsAndShortcutOnTermination() throws {
@@ -1393,24 +1437,14 @@ final class GroupStoreTests: XCTestCase {
 
     // MARK: - contentEqual decode-failure fallback
 
-    func testContentEqualFallbackOnInvalidJSON() {
-        let freshDefaults = UserDefaults(suiteName: "TestContentEqual")!
-        freshDefaults.removePersistentDomain(forName: "TestContentEqual")
-        let freshStore = GroupStore(userDefaults: freshDefaults)
-        defer {
-            try? FileManager.default.removeItem(at: freshStore.backupDirectory)
-            freshDefaults.removePersistentDomain(forName: "TestContentEqual")
-        }
-
-        // Write a non-JSON file that looks like a backup
-        let fakeBackup = freshStore.backupDirectory.appendingPathComponent("backup 9999-12-31 23-59-59.json")
-        try? "not json".data(using: .utf8)!.write(to: fakeBackup)
-
-        // manualBackup calls contentEqual which will fail to decode the fake file
-        // and fall back to raw data comparison (a != b), so it should save a new backup
-        _ = freshStore.addGroup(name: "Test")
-        let result = freshStore.manualBackup()
-        XCTAssertEqual(result, .saved)
+    func testContentEqualFallbackOnInvalidJSON() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let freshStore = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
+        let damaged = freshStore.backupDirectory.appendingPathComponent("backup 2026-01-01 00-00-00.json")
+        try Data("not json".utf8).write(to: damaged)
+        XCTAssertEqual(freshStore.manualBackup(), .saved)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: freshStore.backupDirectory.path).count, 2)
     }
 
     // MARK: - Cleanup old backups

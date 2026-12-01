@@ -7,7 +7,7 @@ import KeyboardShortcuts
 #endif
 
 @MainActor
-final class SettingsExportTests: XCTestCase {
+final class SettingsExportTests: IsolatedShortcutDefaultsTestCase {
 
     // MARK: - Round-trip
 
@@ -585,6 +585,28 @@ final class SettingsExportTests: XCTestCase {
         )
     }
 
+    func testImportIsolationPreservesHostShortcutPreferenceAndActiveBinding() throws {
+        // The outer suite acts as a disposable host domain for this test.
+        let hostName = KeyboardShortcuts.Name("test-host-\(UUID().uuidString)")
+        let chord = KeyboardShortcuts.Shortcut(.f18)
+        KeyboardShortcuts.isEnabled = true
+        KeyboardShortcuts.setShortcut(chord, for: hostName)
+        defer { KeyboardShortcuts.setShortcut(nil, for: hostName) }
+        XCTAssertTrue(KeyboardShortcuts.isEnabled(for: hostName))
+
+        let restoreHost = try isolateShortcutDefaults()
+        do {
+            defer { restoreHost() }
+            XCTAssertNil(KeyboardShortcuts.getShortcut(for: hostName))
+            let group = AppGroup(name: "Isolated import")
+            let export = SettingsExport(groups: [group], shortcuts: [group.id.uuidString: ShortcutData(chord)])
+            XCTAssertNil(export.applyShortcuts { _, _ in nil })
+            XCTAssertEqual(KeyboardShortcuts.getShortcut(for: group.shortcutName), chord)
+        }
+        XCTAssertEqual(KeyboardShortcuts.getShortcut(for: hostName), chord)
+        XCTAssertTrue(KeyboardShortcuts.isEnabled(for: hostName))
+    }
+
     func testImportAppliesLowercaseShortcutAndCoalescesIdenticalCaseAliases() throws {
         let group = AppGroup(id: try XCTUnwrap(UUID(uuidString: "AAAAAAAA-1111-4222-8333-444444444444")), name: "Imported")
         let absent = try XCTUnwrap(UUID(uuidString: "BBBBBBBB-1111-4222-8333-444444444444"))
@@ -656,7 +678,8 @@ final class SettingsExportTests: XCTestCase {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         let data = try encoder.encode(payload)
-        guard case .failure(.invalidFormat) = SettingsExport.validate(data: data) else {
+        XCTAssertEqual(SettingsExportError.conflictingShortcutAssignments.errorDescription, "Conflicting shortcut assignments for the same group.")
+        guard case .failure(.conflictingShortcutAssignments) = SettingsExport.validate(data: data) else {
             return XCTFail("Conflicting UUID aliases must fail validation before preview")
         }
         XCTAssertThrowsError(try store.importData(data) { _, _ in nil })

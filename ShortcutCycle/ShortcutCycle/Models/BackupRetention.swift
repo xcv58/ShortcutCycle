@@ -14,6 +14,27 @@ struct BackupRetention {
     struct TimedFile {
         let url: URL
         let date: Date
+        let sequence: UInt64
+
+        init(url: URL, date: Date) {
+            self.url = url
+            self.date = date
+            self.sequence = Self.publicationSequence(in: url.lastPathComponent) ?? 0
+        }
+
+        static func publicationSequence(in name: String) -> UInt64? {
+            let prefix = "backup checkpoint-"
+            guard name.hasPrefix(prefix), name.hasSuffix(".json") else { return nil }
+            let number = name.dropFirst(prefix.count).dropLast(".json".count)
+            guard let value = UInt64(number), value > 0, String(value) == number else { return nil }
+            return value
+        }
+
+        static func newestFirst(_ lhs: Self, _ rhs: Self) -> Bool {
+            if lhs.sequence != rhs.sequence { return lhs.sequence > rhs.sequence }
+            if lhs.date != rhs.date { return lhs.date > rhs.date }
+            return lhs.url.lastPathComponent > rhs.url.lastPathComponent
+        }
     }
 
     /// Tiers define how aggressively to thin backups based on age.
@@ -43,9 +64,7 @@ struct BackupRetention {
     ) -> [URL] {
         guard files.count > 1 else { return [] }
 
-        let sorted = files.sorted { lhs, rhs in
-            lhs.date == rhs.date ? lhs.url.lastPathComponent > rhs.url.lastPathComponent : lhs.date > rhs.date
-        }
+        let sorted = files.sorted(by: TimedFile.newestFirst)
         var keep = Set<URL>()
 
         // Always keep the newest file

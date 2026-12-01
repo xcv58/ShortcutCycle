@@ -16,7 +16,7 @@ struct MainView: View {
     @State private var showDeleteConfirmation = false
     @State private var showRecoveryBackups = false
     @State private var confirmDefaultGroups = false
-    @State private var latestRecoveryBackup: Date?
+    @State private var latestRecoveryBackup: BackupFile?
     @State private var recoveryError: String?
     @AppStorage(WelcomeExperiencePolicy.hasDismissedWelcomeKey) private var hasDismissedWelcome = false
 
@@ -93,7 +93,7 @@ struct MainView: View {
             Text("Your saved groups could not be read. Choose a backup or start with the default groups.".localized(language: selectedLanguage))
             if let latestRecoveryBackup {
                 Text(String(format: "Latest backup: %@".localized(language: selectedLanguage),
-                            latestRecoveryBackup.formatted(date: .abbreviated, time: .shortened)))
+                            latestRecoveryBackup.displayName))
                     .foregroundStyle(.secondary)
             }
             HStack {
@@ -105,11 +105,13 @@ struct MainView: View {
         .padding()
         .task(id: showRecoveryBackups) {
             guard !showRecoveryBackups else { return }
-            let date = await BackupBrowserReader().latestValidDate(in: store.backupDirectory)
-            if !Task.isCancelled { latestRecoveryBackup = date }
+            let reader = BackupBrowserReader()
+            let files = await reader.list(in: store.backupDirectory)
+            let latest = await reader.latestRestorable(in: files)
+            if !Task.isCancelled { latestRecoveryBackup = latest }
         }
         .sheet(isPresented: $showRecoveryBackups) {
-            BackupBrowserView().environmentObject(store)
+            BackupBrowserView(initialSelection: latestRecoveryBackup?.url).environmentObject(store)
         }
         .confirmationDialog("Start with the default groups?".localized(language: selectedLanguage), isPresented: $confirmDefaultGroups) {
             Button("Use Default Groups".localized(language: selectedLanguage), role: .destructive) {

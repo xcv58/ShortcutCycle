@@ -207,3 +207,9 @@
 "Restore from %@?" = "Ripristinare da %@?";
 "The backup changed. Review it again before restoring." = "Il backup è cambiato. Controllalo di nuovo prima di ripristinarlo.";
 "Latest backup: %@" = "Ultimo backup: %@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "Allo stesso gruppo sono state assegnate abbreviazioni da tastiera diverse.";
+"Failed to import settings from %@: %@" = "Impossibile importare le impostazioni da %@: %@";
+"Failed to restore backup from %@: %@" = "Impossibile ripristinare il backup da %@: %@";
+"URL Command Failed" = "Comando URL non riuscito";

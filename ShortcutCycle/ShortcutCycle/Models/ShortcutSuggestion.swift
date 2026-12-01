@@ -31,7 +31,7 @@ public enum ShortcutDisplayFormatter {
     }
 }
 
-public enum ShortcutAssignmentRejection: Equatable, Identifiable {
+public enum ShortcutAssignmentRejection: Error, Equatable, Identifiable {
     case conflict(ShortcutAssignmentConflict)
     case requiresModifier
     case invalidShortcut

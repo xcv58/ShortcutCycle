@@ -207,3 +207,9 @@
 "Restore from %@?" = "Восстановить из %@?";
 "The backup changed. Review it again before restoring." = "Резервная копия изменилась. Проверьте её ещё раз перед восстановлением.";
 "Latest backup: %@" = "Последняя резервная копия: %@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "Одной и той же группе назначены разные сочетания клавиш.";
+"Failed to import settings from %@: %@" = "Не удалось импортировать настройки из %@: %@";
+"Failed to restore backup from %@: %@" = "Не удалось восстановить резервную копию из %@: %@";
+"URL Command Failed" = "Не удалось выполнить команду URL";

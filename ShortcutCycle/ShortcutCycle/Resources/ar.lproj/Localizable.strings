@@ -208,3 +208,9 @@
 "Restore from %@?" = "هل تريد الاستعادة من %@؟";
 "The backup changed. Review it again before restoring." = "تغيّرت النسخة الاحتياطية. راجعها مرة أخرى قبل استعادتها.";
 "Latest backup: %@" = "آخر نسخة احتياطية: %@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "تم تعيين اختصارات مختلفة للمجموعة نفسها.";
+"Failed to import settings from %@: %@" = "تعذر استيراد الإعدادات من %@: %@";
+"Failed to restore backup from %@: %@" = "تعذرت استعادة النسخة الاحتياطية من %@: %@";
+"URL Command Failed" = "تعذر تنفيذ أمر URL";

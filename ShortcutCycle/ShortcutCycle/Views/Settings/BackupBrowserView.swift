@@ -34,6 +34,7 @@ actor BackupBrowserReader {
         }
     }
 
+    private var rowValidity: [URL: (stamp: Stamp, valid: Bool)] = [:]
     private var cache: [URL: (stamp: Stamp, snapshot: Snapshot?)] = [:]
     private let readData: (URL) throws -> Data
 
@@ -48,12 +49,14 @@ actor BackupBrowserReader {
         }
     }
 
-    func latestValidDate(in directory: URL) -> Date? {
-        for url in URLCommandFileValidation.sortedBackupFiles(in: directory) {
+    func latestRestorable(in files: [BackupFile]) async -> BackupFile? {
+        for file in files {
             guard !Task.isCancelled else { return nil }
-            if isValid(url) {
-                return (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate
+            guard let snapshot = snapshot(at: file.url, retain: false) else { continue }
+            let rejection = await MainActor.run {
+                snapshot.export.shortcutRejection(validatingWith: ShortcutReservationValidator.importRejection)
             }
+            if rejection == nil { return file }
         }
         return nil
     }
@@ -67,7 +70,9 @@ actor BackupBrowserReader {
     }
 
     func isValid(_ url: URL) -> Bool {
-        snapshot(at: url, retain: false) != nil
+        guard let stamp = Stamp(url: url) else { return false }
+        if let row = rowValidity[url], row.stamp == stamp { return row.valid }
+        return snapshot(at: url, retain: false) != nil
     }
 
     func stillMatches(_ reviewed: Snapshot) -> Bool {
@@ -75,6 +80,7 @@ actor BackupBrowserReader {
         // cannot silently restore data different from the preview.
         if (try? readData(reviewed.url)) == reviewed.data { return true }
         cache[reviewed.url] = nil
+        rowValidity[reviewed.url] = nil
         return false
     }
 
@@ -87,6 +93,7 @@ actor BackupBrowserReader {
         } else {
             result = nil
         }
+        rowValidity[url] = (stamp, result != nil)
         if retain { cache[url] = (stamp, result) }
         return result
     }
@@ -127,6 +134,7 @@ struct BackupBrowserView: View {
     @State private var backupFiles: [BackupFile] = []
     @State private var selectedID: URL?
     @State private var comparisonOverride: URL?
+    private let initialSelection: URL?
     @State private var preview: BackupBrowserReader.Snapshot?
     @State private var diff: BackupDiff?
     @State private var loadedSelection: Selection?
@@ -141,7 +149,8 @@ struct BackupBrowserView: View {
     @State private var showSharePicker = false
     @State private var shortcutRejection: ShortcutAssignmentRejection?
 
-    init(reader: BackupBrowserReader = BackupBrowserReader()) {
+    init(reader: BackupBrowserReader = BackupBrowserReader(), initialSelection: URL? = nil) {
+        self.initialSelection = initialSelection
         _reader = State(initialValue: reader)
     }
 
@@ -215,9 +224,15 @@ struct BackupBrowserView: View {
         .task {
             isSidebarFocused = true
             let files = await reader.list(in: store.backupDirectory)
+            var preferred = files.first { $0.url == initialSelection }
+            if store.needsGroupRecovery {
+                // Recheck the advertised backup in case it was replaced while Settings was open.
+                let candidates = preferred.map { first in [first] + files.filter { $0.id != first.id } } ?? files
+                preferred = await reader.latestRestorable(in: candidates)
+            }
             guard !Task.isCancelled else { return }
             backupFiles = files
-            selectedID = files.first?.id
+            selectedID = (preferred ?? files.first)?.id
         }
         .task(id: selection) { await loadSelection(selection) }
         .alert("Restore Backup?".localized(language: selectedLanguage), isPresented: $showRestoreConfirmation, presenting: restoreTarget) { target in
@@ -283,7 +298,7 @@ struct BackupBrowserView: View {
             }
         })
         .task(id: hasLoadedFirstPair) {
-            guard hasLoadedFirstPair, validity[file.url] == nil else { return }
+            guard hasLoadedFirstPair else { return }
             let valid = await reader.isValid(file.url)
             if !Task.isCancelled { validity[file.url] = valid }
         }
@@ -372,8 +387,12 @@ struct BackupBrowserView: View {
                     .background(SharePickerAnchor(url: file.url, isPresented: $showSharePicker))
 
                     Button("Restore".localized(language: selectedLanguage)) {
-                        restoreTarget = preview
-                        showRestoreConfirmation = true
+                        if let rejection = preview?.export.shortcutRejection(validatingWith: ShortcutReservationValidator.importRejection) {
+                            shortcutRejection = rejection
+                        } else {
+                            restoreTarget = preview
+                            showRestoreConfirmation = true
+                        }
                     }
                         .buttonStyle(.borderedProminent)
                 }

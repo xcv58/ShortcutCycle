@@ -207,3 +207,9 @@
 "Restore from %@?" = "Herstellen vanuit %@?";
 "The backup changed. Review it again before restoring." = "De back-up is gewijzigd. Controleer deze opnieuw voordat je de groepen herstelt.";
 "Latest backup: %@" = "Laatste back-up: %@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "Er zijn verschillende sneltoetsen toegewezen aan dezelfde groep.";
+"Failed to import settings from %@: %@" = "De instellingen konden niet worden geïmporteerd uit %@: %@";
+"Failed to restore backup from %@: %@" = "De back-up kon niet worden hersteld vanuit %@: %@";
+"URL Command Failed" = "URL-commando mislukt";

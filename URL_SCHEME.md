@@ -174,7 +174,7 @@ open "shortcutcycle://backup"
 open "shortcutcycle://flush-auto-save"
 open "shortcutcycle://restore-backup"
 open "shortcutcycle://restore-backup?index=2"
-open "shortcutcycle://restore-backup?name=backup%202026-03-01%2000-00-00.json"
+open "shortcutcycle://restore-backup?name=backup%20checkpoint-42.json"
 open "shortcutcycle://restore-backup?path=$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/backup.json"
 open "shortcutcycle://restore-backup?file=$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/backup.json"
 ```

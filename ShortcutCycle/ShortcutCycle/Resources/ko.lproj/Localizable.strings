@@ -207,3 +207,9 @@
 "Restore from %@?" = "%@에서 복원할까요?";
 "The backup changed. Review it again before restoring." = "백업이 변경되었습니다. 복원하기 전에 다시 확인하세요.";
 "Latest backup: %@" = "최근 백업: %@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "같은 그룹에 서로 다른 단축키가 지정되어 있습니다.";
+"Failed to import settings from %@: %@" = "%@에서 설정을 가져올 수 없습니다: %@";
+"Failed to restore backup from %@: %@" = "%@에서 백업을 복원할 수 없습니다: %@";
+"URL Command Failed" = "URL 명령 실패";

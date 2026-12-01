@@ -504,7 +504,7 @@ struct GeneralSettingsView: View {
                 showImportError = true
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = SettingsExportError.message(for: error, language: selectedLanguage)
             showImportError = true
         }
 
@@ -549,7 +549,7 @@ struct GeneralSettingsView: View {
             )
             showClipboardImportConfirmation = true
         case .failure(let error):
-            clipboardErrorMessage = error.localizedDescription
+            clipboardErrorMessage = SettingsExportError.message(for: error, language: selectedLanguage)
             showClipboardError = true
         }
     }

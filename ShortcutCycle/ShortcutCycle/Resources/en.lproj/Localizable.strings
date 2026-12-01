@@ -209,3 +209,9 @@
 "Restore from %@?" = "Restore from %@?";
 "The backup changed. Review it again before restoring." = "The backup changed. Review it again before restoring.";
 "Latest backup: %@" = "Latest backup: %@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "Conflicting shortcut assignments for the same group.";
+"Failed to import settings from %@: %@" = "Failed to import settings from %@: %@";
+"Failed to restore backup from %@: %@" = "Failed to restore backup from %@: %@";
+"URL Command Failed" = "URL Command Failed";

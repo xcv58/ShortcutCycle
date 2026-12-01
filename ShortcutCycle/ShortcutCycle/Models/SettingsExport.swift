@@ -170,11 +170,69 @@ public struct SettingsExport: Codable {
         return result
     }
 
-    /// Validate every imported shortcut before replacing the persisted set.
-    ///
-    /// Duplicate shortcuts in the payload are rejected here. Runtime-specific
-    /// reservations (for example, app menu commands and macOS hotkeys) are
-    /// supplied by the app target through `validator`.
+    private typealias Assignment = (group: AppGroup, shortcut: KeyboardShortcuts.Shortcut)
+
+    /// Preview and import run the same checks. Only import changes registered shortcuts.
+    @MainActor
+    private func validatedAssignments(
+        validatingWith validator: (
+            KeyboardShortcuts.Shortcut,
+            ShortcutAssignmentOwner
+        ) -> ShortcutAssignmentRejection?
+    ) -> Result<[Assignment], ShortcutAssignmentRejection> {
+        guard let shortcutsByGroupID else { return .failure(.invalidShortcut) }
+        var assignments: [Assignment] = []
+
+        for group in groups {
+            for recentShortcut in group.recentShortcuts ?? [] {
+                if let rejection = ShortcutAssignmentEligibility.rawDataRejection(
+                    for: recentShortcut
+                ) {
+                    return .failure(rejection)
+                }
+            }
+
+            if let data = shortcutsByGroupID[group.id] {
+                if let rejection = ShortcutAssignmentEligibility.rejection(for: data) {
+                    return .failure(rejection)
+                }
+
+                let shortcut = data.shortcut
+                let owner = ShortcutAssignmentOwner.group(id: group.id, name: group.name)
+
+                if let duplicate = assignments.first(where: { $0.shortcut == shortcut }) {
+                    return .failure(.conflict(
+                        ShortcutAssignmentConflict(
+                            shortcut: shortcut,
+                            owner: .group(id: duplicate.group.id, name: duplicate.group.name)
+                        )
+                    ))
+                }
+
+                if let conflict = validator(shortcut, owner) {
+                    return .failure(conflict)
+                }
+
+                assignments.append((group, shortcut))
+            }
+        }
+
+        return .success(assignments)
+    }
+
+    @MainActor
+    public func shortcutRejection(
+        validatingWith validator: (
+            KeyboardShortcuts.Shortcut,
+            ShortcutAssignmentOwner
+        ) -> ShortcutAssignmentRejection?
+    ) -> ShortcutAssignmentRejection? {
+        if case .failure(let rejection) = validatedAssignments(validatingWith: validator) {
+            return rejection
+        }
+        return nil
+    }
+
     @MainActor
     func applyShortcuts(
         validatingWith validator: (
@@ -182,41 +240,10 @@ public struct SettingsExport: Codable {
             ShortcutAssignmentOwner
         ) -> ShortcutAssignmentRejection?
     ) -> ShortcutAssignmentRejection? {
-        guard let shortcutsByGroupID else { return .invalidShortcut }
-        var assignments: [(group: AppGroup, shortcut: KeyboardShortcuts.Shortcut)] = []
-
-        for group in groups {
-            for recentShortcut in group.recentShortcuts ?? [] {
-                if let rejection = ShortcutAssignmentEligibility.rawDataRejection(
-                    for: recentShortcut
-                ) {
-                    return rejection
-                }
-            }
-
-            if let data = shortcutsByGroupID[group.id] {
-                if let rejection = ShortcutAssignmentEligibility.rejection(for: data) {
-                    return rejection
-                }
-
-                let shortcut = data.shortcut
-                let owner = ShortcutAssignmentOwner.group(id: group.id, name: group.name)
-
-                if let duplicate = assignments.first(where: { $0.shortcut == shortcut }) {
-                    return .conflict(
-                        ShortcutAssignmentConflict(
-                            shortcut: shortcut,
-                            owner: .group(id: duplicate.group.id, name: duplicate.group.name)
-                        )
-                    )
-                }
-
-                if let conflict = validator(shortcut, owner) {
-                    return conflict
-                }
-
-                assignments.append((group, shortcut))
-            }
+        let assignments: [Assignment]
+        switch validatedAssignments(validatingWith: validator) {
+        case .failure(let rejection): return rejection
+        case .success(let accepted): assignments = accepted
         }
 
         // The import is a replacement snapshot. Reset every persisted shortcut
@@ -247,7 +274,7 @@ public struct SettingsExport: Codable {
                 return .failure(.invalidVersion)
             }
             guard export.shortcutsByGroupID != nil else {
-                return .failure(.invalidFormat("Conflicting shortcut assignments for the same group"))
+                return .failure(.conflictingShortcutAssignments)
             }
             return .success(export)
         } catch {
@@ -259,11 +286,14 @@ public struct SettingsExport: Codable {
 
 public enum SettingsExportError: LocalizedError {
     case invalidFormat(String)
+    case conflictingShortcutAssignments
     case invalidVersion
     case emptyData
 
     public var errorDescription: String? {
         switch self {
+        case .conflictingShortcutAssignments:
+            return "Conflicting shortcut assignments for the same group."
         case .invalidFormat(let detail):
             return "Invalid settings format: \(detail)"
         case .invalidVersion:

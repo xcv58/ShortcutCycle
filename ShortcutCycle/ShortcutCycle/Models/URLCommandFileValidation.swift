@@ -125,14 +125,8 @@ public enum URLCommandFileValidation {
         }
 
         let backups = files.filter { $0.lastPathComponent.hasPrefix("backup ") && $0.pathExtension == "json" }
-        let dated: [(url: URL, date: Date)] = backups.map { ($0, creationDate(for: $0)) }
-        let sorted = dated.sorted { lhs, rhs in
-            if lhs.date == rhs.date {
-                return lhs.url.lastPathComponent > rhs.url.lastPathComponent
-            }
-            return lhs.date > rhs.date
-        }
-        return sorted.map { $0.url }
+        let dated = backups.map { BackupRetention.TimedFile(url: $0, date: creationDate(for: $0)) }
+        return dated.sorted(by: BackupRetention.TimedFile.newestFirst).map(\.url)
     }
 
     static func creationDate(for url: URL) -> Date {

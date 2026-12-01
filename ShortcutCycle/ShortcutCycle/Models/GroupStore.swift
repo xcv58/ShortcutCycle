@@ -35,12 +35,6 @@ public class GroupStore: ObservableObject {
     private let performsImmediateAutoBackupOnFirstChange: Bool
     private let autoBackupEnabled: Bool
 
-    private static let backupDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd HH-mm-ss"
-        return formatter
-    }()
-
     private var saveTimer: Timer?
     private var savePending = false
     private var pendingSaveTriggersAutoBackup = false
@@ -404,36 +398,44 @@ public class GroupStore: ObservableObject {
             if let latestBackup = mostRecentBackupData(), contentEqual(data, latestBackup) {
                 return .noChange
             }
-            try writeBackup(data, at: Date())
+            try writeBackup(data)
             return .saved
         } catch {
             return .error("Write failed: \(error.localizedDescription)")
         }
     }
 
-    /// A completed staging file is renamed exclusively in the same directory.
-    /// Existing backup names remain valid even when the clock repeats a second.
-    func writeBackup(_ data: Data, at date: Date) throws {
+    /// Dates remain available for display and retention. Numbered publications
+    /// keep their order across clock corrections, coarse timestamps and relaunches.
+    func writeBackup(_ data: Data) throws {
         let directory = backupDirectory
-        let timestamp = Self.backupDateFormatter.string(from: date)
         let staged = directory.appendingPathComponent(".\(UUID().uuidString).tmp")
         try data.write(to: staged, options: .withoutOverwriting)
-        let published = try publishStagedBackup(staged, timestamp: timestamp)
+        let published = try publishStagedBackup(staged)
         cleanupOldBackups(in: directory, preserving: published)
     }
 
-    func publishStagedBackup(_ staged: URL, timestamp: String) throws -> URL {
+    func publishStagedBackup(_ staged: URL) throws -> URL {
         let directory = staged.deletingLastPathComponent()
-        var destination = directory.appendingPathComponent("backup \(timestamp).json")
-        while renamex_np(staged.path, destination.path, UInt32(RENAME_EXCL)) != 0 {
-            let code = errno
-            guard code == EEXIST else {
-                try? fileManager.removeItem(at: staged)
-                throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+        do {
+            // Serialize sequence allocation and publication across app processes.
+            // Closing this descriptor also releases the lock if the process exits.
+            let descriptor = open(directory.path, O_RDONLY | O_EXLOCK | O_CLOEXEC)
+            guard descriptor >= 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
+            defer { close(descriptor) }
+
+            let names = try fileManager.contentsOfDirectory(atPath: directory.path)
+            let latest = names.compactMap(BackupRetention.TimedFile.publicationSequence(in:)).max() ?? 0
+            guard latest < UInt64.max else { throw CocoaError(.fileWriteInvalidFileName) }
+            let destination = directory.appendingPathComponent("backup checkpoint-\(latest + 1).json")
+            guard renamex_np(staged.path, destination.path, UInt32(RENAME_EXCL)) == 0 else {
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
             }
-            destination = directory.appendingPathComponent("backup \(timestamp) \(UUID().uuidString).json")
+            return destination
+        } catch {
+            try? fileManager.removeItem(at: staged)
+            throw error
         }
-        return destination
     }
 
     /// Compare two export payloads ignoring the exportDate field

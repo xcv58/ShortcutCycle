@@ -49,7 +49,7 @@ struct AppSwitcherHUDView: View {
     let apps: [HUDAppItem]
     let activeAppId: String
     let shortcutString: String?
-    var onSelect: (@MainActor (String) -> Void)? = nil
+    var onSelect: (@MainActor @Sendable (String) -> Void)? = nil
     
     @AppStorage("showShortcutInHUD") private var showShortcutInHUD = true
     @AppStorage("appTheme") private var appTheme: AppTheme = .system
@@ -59,7 +59,7 @@ struct AppSwitcherHUDView: View {
             apps: apps,
             activeAppId: activeAppId,
             shortcutString: showShortcutInHUD ? shortcutString : nil,
-            onSelect: onSelect
+            onSelect: { [onSelect] id in onSelect?(id) }
         )
         .padding(40)
         .preferredColorScheme(appTheme.colorScheme)
@@ -78,7 +78,7 @@ struct HUDContentView: View {
     let apps: [HUDAppItem]
     let activeAppId: String
     let shortcutString: String?
-    var onSelect: (@MainActor (String) -> Void)? = nil
+    var onSelect: (@MainActor @Sendable (String) -> Void)? = nil
 
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -178,7 +178,7 @@ struct HUDContentView: View {
             app: app,
             icon: app.icon,
             isActive: app.id == activeAppId,
-            onSelect: onSelect
+            onSelect: { [onSelect] id in onSelect?(id) }
         )
         .id(app.id)
     }
@@ -198,7 +198,7 @@ struct HUDAppButton: View {
     let app: HUDAppItem
     let icon: NSImage?
     let isActive: Bool
-    var onSelect: (@MainActor (String) -> Void)?
+    var onSelect: (@MainActor @Sendable (String) -> Void)?
 
     @State private var isHovering = false
 

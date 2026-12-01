@@ -191,6 +191,20 @@ final class BackupDiffTests: XCTestCase {
         XCTAssertEqual(change.newValue, "⌘ + B")
     }
 
+    func testDiffOfUnvalidatedSnapshotsNeverPicksAnAmbiguousShortcut() throws {
+        let id = try XCTUnwrap(UUID(uuidString: "DDDDDDDD-1111-4222-8333-444444444444"))
+        let group = makeGroup(id: id, name: "Group")
+        let ambiguous = makeExport(groups: [group], shortcuts: [
+            id.uuidString: makeShortcut(KeyboardShortcuts.Key.f18.rawValue, 0),
+            id.uuidString.lowercased(): makeShortcut(KeyboardShortcuts.Key.f19.rawValue, 0)
+        ])
+        let unassigned = makeExport(groups: [group])
+
+        // Direct model callers can compare snapshots before file validation.
+        XCTAssertFalse(BackupDiff.compute(before: ambiguous, after: unassigned).hasChanges)
+        XCTAssertFalse(BackupDiff.compute(before: unassigned, after: ambiguous).hasChanges)
+    }
+
     func testPureGroupReorderShowsNewOrderAndOneBasedPositions() {
         let a = makeGroup(name: "A"), b = makeGroup(name: "B"), c = makeGroup(name: "C")
         let diff = BackupDiff.compute(before: makeExport(groups: [a, b, c]), after: makeExport(groups: [b, a, c]))

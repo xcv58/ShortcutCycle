@@ -207,3 +207,9 @@
 "Restore from %@?" = "%@から復元しますか？";
 "The backup changed. Review it again before restoring." = "バックアップが変更されました。復元する前にもう一度確認してください。";
 "Latest backup: %@" = "最新のバックアップ：%@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "同じグループに異なるショートカットが割り当てられています。";
+"Failed to import settings from %@: %@" = "%@から設定を読み込めませんでした：%@";
+"Failed to restore backup from %@: %@" = "%@からバックアップを復元できませんでした：%@";
+"URL Command Failed" = "URLコマンドを実行できませんでした";

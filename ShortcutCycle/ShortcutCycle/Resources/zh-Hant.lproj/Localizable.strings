@@ -209,3 +209,9 @@
 "Restore from %@?" = "要從「%@」回復嗎？";
 "The backup changed. Review it again before restoring." = "備份已變更。請在回復前再次檢查。";
 "Latest backup: %@" = "最近的備份：%@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "同一個群組獲指派了不同的鍵盤快速鍵。";
+"Failed to import settings from %@: %@" = "無法從「%@」匯入設定：%@";
+"Failed to restore backup from %@: %@" = "無法從「%@」回復備份：%@";
+"URL Command Failed" = "URL 指令執行失敗";

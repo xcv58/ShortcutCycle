@@ -207,3 +207,9 @@
 "Restore from %@?" = "¿Restaurar desde %@?";
 "The backup changed. Review it again before restoring." = "La copia de seguridad ha cambiado. Revísala de nuevo antes de restaurarla.";
 "Latest backup: %@" = "Última copia de seguridad: %@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "Se han asignado distintos atajos de teclado al mismo grupo.";
+"Failed to import settings from %@: %@" = "No se han podido importar los ajustes desde %@: %@";
+"Failed to restore backup from %@: %@" = "No se ha podido restaurar la copia de seguridad desde %@: %@";
+"URL Command Failed" = "Error al ejecutar el comando de URL";
