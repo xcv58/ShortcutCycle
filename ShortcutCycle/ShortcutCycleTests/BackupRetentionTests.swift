@@ -55,6 +55,16 @@ final class BackupRetentionTests: XCTestCase {
         XCTAssertEqual(result.count, 0, "All files under 1 hour old should be kept")
     }
 
+    func testPublicationSequenceRecognizesNumberedAndIdentifiedCheckpoints() {
+        let parse = BackupRetention.TimedFile.publicationSequence(in:)
+        XCTAssertEqual(parse("backup checkpoint-42.json"), 42)
+        XCTAssertEqual(parse("backup checkpoint-42_537B401B-B5D0-4503-A7CD-FE6F8F42FA97.json"), 42)
+        XCTAssertNil(parse("backup checkpoint-42_.json"))
+        XCTAssertNil(parse("backup checkpoint-42_not-an-identifier.json"))
+        XCTAssertNil(parse("backup checkpoint-042.json"))
+        XCTAssertNil(parse("backup 2026-12-01 15-00-00.json"))
+    }
+
     func testBackwardsClockTreatsFutureCheckpointsAsRecentAndRespectsCap() {
         let future = [file(minutesAgo: -10), file(minutesAgo: -5)]
         let current = file(minutesAgo: 0)

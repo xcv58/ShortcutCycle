@@ -427,7 +427,10 @@ public class GroupStore: ObservableObject {
             let names = try fileManager.contentsOfDirectory(atPath: directory.path)
             let latest = names.compactMap(BackupRetention.TimedFile.publicationSequence(in:)).max() ?? 0
             guard latest < UInt64.max else { throw CocoaError(.fileWriteInvalidFileName) }
-            let destination = directory.appendingPathComponent("backup checkpoint-\(latest + 1).json")
+            // Deleting the newest file can free its ordinal. A distinct identity
+            // keeps saved restore-by-name links tied to their original contents.
+            let filename = "backup checkpoint-\(latest + 1)_\(UUID().uuidString).json"
+            let destination = directory.appendingPathComponent(filename)
             guard renamex_np(staged.path, destination.path, UInt32(RENAME_EXCL)) == 0 else {
                 throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
             }

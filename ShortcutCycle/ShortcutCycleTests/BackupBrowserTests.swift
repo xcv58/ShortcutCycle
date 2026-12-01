@@ -6,7 +6,7 @@ import XCTest
 #endif
 
 @MainActor
-final class BackupBrowserTests: XCTestCase {
+final class BackupBrowserTests: IsolatedShortcutDefaultsTestCase {
 
     // MARK: - Invalid Backup File
 

@@ -25,8 +25,10 @@ struct BackupRetention {
         static func publicationSequence(in name: String) -> UInt64? {
             let prefix = "backup checkpoint-"
             guard name.hasPrefix(prefix), name.hasSuffix(".json") else { return nil }
-            let number = name.dropFirst(prefix.count).dropLast(".json".count)
-            guard let value = UInt64(number), value > 0, String(value) == number else { return nil }
+            let stem = name.dropFirst(prefix.count).dropLast(".json".count)
+            let parts = stem.split(separator: "_", maxSplits: 1, omittingEmptySubsequences: false)
+            guard let number = parts.first, let value = UInt64(number), value > 0, String(value) == number,
+                  parts.count == 1 || UUID(uuidString: String(parts[1])) != nil else { return nil }
             return value
         }
 

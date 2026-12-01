@@ -789,6 +789,40 @@ final class GroupStoreTests: IsolatedShortcutDefaultsTestCase {
         XCTAssertEqual(Set(BackupRetention.filesToDelete(from: history, maxCount: 2)), Set([legacy, checkpoints[0]]))
     }
 
+    func testDeletingNewestBackupNeverRedirectsItsSavedNameToAnotherSnapshot() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let original = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
+        let directory = original.backupDirectory
+        let group = try XCTUnwrap(original.groups.first)
+        func resolve(_ target: URLBackupTarget?) throws -> URL {
+            try URLCommandFileValidation.resolveBackupURL(target: target, backupDirectory: directory, home: files.appSupportURL).get()
+        }
+        func snapshotName(_ url: URL) throws -> String? {
+            try SettingsExport.validate(data: Data(contentsOf: url)).get().groups.first?.name
+        }
+
+        XCTAssertEqual(original.manualBackup(), .saved)
+        original.renameGroup(group, newName: "Deleted checkpoint")
+        XCTAssertEqual(original.manualBackup(), .saved)
+        let deleted = try resolve(nil)
+        let savedName = URLBackupTarget.name(deleted.lastPathComponent)
+        XCTAssertEqual(try snapshotName(resolve(savedName)), "Deleted checkpoint")
+        try files.removeItem(at: deleted)
+
+        let reopened = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
+        reopened.renameGroup(group, newName: "Replacement checkpoint")
+        XCTAssertEqual(reopened.manualBackup(), .saved)
+        let latest = try resolve(nil)
+        XCTAssertNotEqual(latest.lastPathComponent, deleted.lastPathComponent)
+        XCTAssertEqual(BackupRetention.TimedFile.publicationSequence(in: latest.lastPathComponent), 2)
+        XCTAssertEqual(BackupRetention.TimedFile.publicationSequence(in: deleted.lastPathComponent), 2)
+        XCTAssertFalse(files.fileExists(atPath: try resolve(savedName).path))
+        XCTAssertThrowsError(try snapshotName(resolve(savedName)))
+        XCTAssertEqual(try snapshotName(latest), "Replacement checkpoint")
+        XCTAssertEqual(try snapshotName(resolve(.name(latest.lastPathComponent))), "Replacement checkpoint")
+    }
+
     func testFailedAtomicPublicationRemovesOnlyTheStagingFile() throws {
         let files = IsolatedAppSupportFileManager()
         defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
