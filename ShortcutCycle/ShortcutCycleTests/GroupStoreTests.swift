@@ -1442,9 +1442,15 @@ final class GroupStoreTests: IsolatedShortcutDefaultsTestCase {
         defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
         let freshStore = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
         let damaged = freshStore.backupDirectory.appendingPathComponent("backup 2026-01-01 00-00-00.json")
-        try Data("not json".utf8).write(to: damaged)
+        let original = Data("not json".utf8)
+        try original.write(to: damaged)
         XCTAssertEqual(freshStore.manualBackup(), .saved)
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: freshStore.backupDirectory.path).count, 2)
+        let history = URLCommandFileValidation.sortedBackupFiles(in: freshStore.backupDirectory)
+        XCTAssertEqual(history.count, 2)
+        XCTAssertEqual(try Data(contentsOf: damaged), original)
+        let latest = try XCTUnwrap(history.first)
+        let saved = try SettingsExport.validate(data: Data(contentsOf: latest)).get()
+        XCTAssertEqual(saved.groups.map(\.id), freshStore.groups.map(\.id))
     }
 
     // MARK: - Cleanup old backups
