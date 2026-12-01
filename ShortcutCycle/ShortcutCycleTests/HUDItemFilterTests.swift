@@ -17,6 +17,19 @@ final class HUDItemFilterTests: XCTestCase {
         HUDAppItem(bundleId: bundleId, name: "App", icon: nil)
     }
 
+    func testWindowOwnerSnapshotIsLazyAndSharedAcrossProfiles() {
+        let profiles = [1, 2, 3, 4].map { item(bundleId: "browser", pid: pid_t($0)) }
+        var reads = 0
+        let snapshot: () -> Set<pid_t>? = { reads += 1; return [2, 4] }
+        XCTAssertEqual(HUDItemFilter.filter([profiles[0]], isHidden: { _ in false }, visibleWindowOwners: snapshot), [profiles[0]])
+        XCTAssertEqual(HUDItemFilter.filter(profiles, isHidden: { _ in true }, visibleWindowOwners: snapshot), profiles)
+        XCTAssertEqual(reads, 0)
+        XCTAssertEqual(HUDItemFilter.filter(profiles, isHidden: { _ in false }, visibleWindowOwners: snapshot), [profiles[1], profiles[3]])
+        XCTAssertEqual(reads, 1)
+        XCTAssertEqual(HUDItemFilter.filter(profiles, isHidden: { _ in false }, visibleWindowOwners: { reads += 1; return nil }), profiles)
+        XCTAssertEqual(reads, 2, "A failed query must also be cached for this pass")
+    }
+
     // MARK: - Single-instance cases
 
     func testSingleInstanceVisible() {

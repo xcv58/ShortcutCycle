@@ -131,28 +131,13 @@ class HUDManager: @preconcurrency ObservableObject {
 
         return app.activate(options: .activateAllWindows)
     }
-    var scheduleActivationRetry: (@escaping @MainActor @Sendable () -> Void) -> Void = { action in
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            Task { @MainActor in
-                action()
-            }
-        }
-    }
-    var scheduleVisibleWindowRecheck: (@escaping @MainActor @Sendable () -> Void) -> Void = { action in
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            Task { @MainActor in
-                action()
-            }
-        }
-    }
+    var scheduleActivationRetry: AppSwitchIntent.Scheduler = AppSwitchIntent.afterActivationDelay
+    var scheduleVisibleWindowRecheck: AppSwitchIntent.Scheduler = AppSwitchIntent.afterWindowCheckDelay
     // `lazy` because the default captures `self` to call the private `activateOrLaunch` method.
     lazy var activatePendingTargetApp: (String) -> Void = { [weak self] bundleId in
         self?.activateOrLaunch(bundleId: bundleId)
     }
-    // `lazy` because the default captures `self` to call the private `hasVisibleWindows` method.
-    lazy var hasVisibleWindowsForPID: (pid_t) -> Bool = { [weak self] pid in
-        self?.hasVisibleWindows(pid: pid) ?? true
-    }
+    var hasVisibleWindowsForPID: (pid_t) -> Bool = OnScreenWindows.hasWindows
     // `lazy` because the default captures `self` to call the visibility provider.
     lazy var targetLeavesCurrentSpace: (HUDAppItem) -> Bool = { [weak self] item in
         guard let self, let pid = item.pid else {
@@ -170,7 +155,7 @@ class HUDManager: @preconcurrency ObservableObject {
     private var keyUpMonitors: [Any] = []
     private var eventMonitors: [Any] = []
     private var appResignObserver: NSObjectProtocol?
-    private var activationAttemptGeneration = 0
+    private var sessionGeneration: UInt = 0
     
     // Internal state for testing
     internal var lastRequestTime: Date?
@@ -211,7 +196,6 @@ class HUDManager: @preconcurrency ObservableObject {
     // but for now we'll stick to shared instance or property injection.
     private init() {}
     
-    private var onSelectCallback: ((String) -> Void)?
     private var onFinalizeCallback: ((String) -> Void)?
     private let hudPresentationDelay: TimeInterval = 0.2
 
@@ -234,6 +218,7 @@ class HUDManager: @preconcurrency ObservableObject {
     }
 
     private func resetSessionAfterAbortedReveal() {
+        sessionGeneration &+= 1
         sessionPhase = .idle
         currentSelectedAppId = nil
         currentShortcut = nil
@@ -248,16 +233,43 @@ class HUDManager: @preconcurrency ObservableObject {
         }
     }
 
+    func cancelSessionIfNeeded(for groupId: UUID?, showHUD: Bool) {
+        if isSessionActive && (!showHUD || sessionGroupId != groupId) {
+            cancelSession()
+        }
+    }
+
+    func cancelSession() {
+        guard isSessionActive else { return }
+        pendingActiveAppId = nil
+        onFinalizeCallback = nil
+        hide()
+    }
+
+    /// A removed monitor or timer may already have enqueued main-actor work.
+    /// Only the session that installed it may act on the HUD.
+    private func sessionCallback<Value>(
+        _ action: @escaping @MainActor (HUDManager, Value) -> Void
+    ) -> (Value) -> Void {
+        let generation = sessionGeneration
+        return { [weak self] value in
+            Task { @MainActor in
+                guard let self, self.sessionGeneration == generation else { return }
+                action(self, value)
+            }
+        }
+    }
+
     /// Schedule showing the HUD with macOS Command+Tab logic
-    func scheduleShow(items: [HUDAppItem], activeAppId: String, groupId: UUID? = nil, modifierFlags: NSEvent.ModifierFlags?, shortcut: String?, activeKey: KeyboardShortcuts.Key? = nil, shouldActivate: Bool = true, immediate: Bool = false, onSelect: ((String) -> Void)? = nil, onFinalize: ((String) -> Void)? = nil) {
+    func scheduleShow(items: [HUDAppItem], activeAppId: String, groupId: UUID? = nil, modifierFlags: NSEvent.ModifierFlags?, shortcut: String?, activeKey: KeyboardShortcuts.Key? = nil, shouldActivate: Bool = true, immediate: Bool = false, onFinalize: ((String) -> Void)? = nil) {
+        cancelSessionIfNeeded(for: groupId, showHUD: true)
         // Cancel existing hide timer
         hideTimer?.invalidate()
         hideTimer = nil // Ensure we don't auto-hide while interacting
         
         // Callbacks are session-scoped. If another shortcut invocation supersedes
         // the current prepared/revealed session, the latest invocation owns the
-        // eventual select/finalize callbacks.
-        self.onSelectCallback = onSelect
+        // eventual finalization.
         self.onFinalizeCallback = onFinalize
         
         lastRequestTime = timeProvider.now
@@ -284,12 +296,8 @@ class HUDManager: @preconcurrency ObservableObject {
             return
         }
 
-        let isConfirmedRepeat = sessionPhase == .preparedInvisible
-            && activeKeyWasReleased
-            && sessionGroupId == groupId
-        if isConfirmedRepeat {
-            activeKeyWasReleased = false
-        }
+        let isConfirmedRepeat = sessionPhase == .preparedInvisible && activeKeyWasReleased
+        activeKeyWasReleased = false
 
         prepareHUD(items: items, activeAppId: activeAppId, shortcut: shortcut, reveal: isHUDRevealedThisSession())
 
@@ -348,12 +356,9 @@ class HUDManager: @preconcurrency ObservableObject {
         var hudView = AppSwitcherHUDView(apps: items, activeAppId: activeAppId, shortcutString: self.currentShortcut)
 
         // Handle selection from UI (click)
-        hudView.onSelect = { [weak self] selectedId in
-            Task { @MainActor in
-                // Set pending active app to the selected one, so hide() activates the correct app
-                self?.pendingActiveAppId = selectedId
-                self?.hide()
-            }
+        hudView.onSelect = sessionCallback { manager, selectedId in
+            manager.pendingActiveAppId = selectedId
+            manager.hide()
         }
 
         let hostingView: NSHostingView<AppSwitcherHUDView>
@@ -392,11 +397,9 @@ class HUDManager: @preconcurrency ObservableObject {
 
     private func scheduleReveal(requiredModifiers: NSEvent.ModifierFlags?, activeKey: KeyboardShortcuts.Key?) {
         revealTimer?.invalidate()
-        revealTimer = timerScheduler.schedule(timeInterval: hudPresentationDelay, repeats: false) { [weak self] _ in
-            Task { @MainActor in
-                self?.revealHUD(requiredModifiers: requiredModifiers, activeKey: activeKey)
-            }
-        }
+        revealTimer = timerScheduler.schedule(timeInterval: hudPresentationDelay, repeats: false, block: sessionCallback { manager, _ in
+            manager.revealHUD(requiredModifiers: requiredModifiers, activeKey: activeKey)
+        })
     }
 
     private func revealHUD(requiredModifiers: NSEvent.ModifierFlags?, activeKey: KeyboardShortcuts.Key?, shouldStartLoop: Bool? = nil) {
@@ -439,11 +442,9 @@ class HUDManager: @preconcurrency ObservableObject {
 
         loopTimer?.invalidate()
         // Wait 0.2s after HUD appears before starting the auto-cycle
-        loopTimer = timerScheduler.schedule(timeInterval: 0.2, repeats: false) { [weak self] _ in
-             Task { @MainActor in
-                 self?.startRepeatingLoop()
-             }
-         }
+        loopTimer = timerScheduler.schedule(timeInterval: 0.2, repeats: false, block: sessionCallback { manager, _ in
+            manager.startRepeatingLoop()
+        })
     }
     
     // Internal for @testable import access in PressAndHoldTests
@@ -482,43 +483,27 @@ class HUDManager: @preconcurrency ObservableObject {
              return
         }
         
-        let addFlagsMonitor: (Bool) -> Void = { [weak self] isGlobal in
-            guard let self else { return }
-            if isGlobal {
-                let flagsMonitor = self.addGlobalEventMonitor(.flagsChanged) { [weak self] event in
-                    Task { @MainActor in
-                        self?.handleFlagsChanged(event: event, required: required)
-                    }
-                }
-                if let flagsMonitor {
-                    self.eventMonitors.append(flagsMonitor)
-                }
-                return
-            }
-
-            let flagsMonitor = self.addLocalEventMonitor(.flagsChanged) { [weak self] event in
-                Task { @MainActor in
-                    self?.handleFlagsChanged(event: event, required: required)
-                }
-                return event
-            }
-            if let flagsMonitor {
-                self.eventMonitors.append(flagsMonitor)
-            }
+        let flagsChanged: (NSEvent) -> Void = sessionCallback { manager, event in
+            manager.handleFlagsChanged(event: event, required: required)
+        }
+        if let monitor = addLocalEventMonitor(.flagsChanged, { event in
+            flagsChanged(event)
+            return event
+        }) {
+            eventMonitors.append(monitor)
+        }
+        // The non-activating panel can lose local key delivery after reveal.
+        if let monitor = addGlobalEventMonitor(.flagsChanged, flagsChanged) {
+            eventMonitors.append(monitor)
         }
 
-        addFlagsMonitor(false)
-        // ShortcutCycle runs as an accessory app and presents the HUD in a
-        // non-activating panel. Keep a global fallback even after reveal because
-        // local key delivery is not reliable once focus shifts away from the app.
-        addFlagsMonitor(true)
-
+        let generation = sessionGeneration
         if sessionPhase == .revealed {
             // Give a tiny grace period for state to settle or for fast release.
             let currentFlags = currentModifierFlags()
             if !checkModifiersHeld(currentFlags: currentFlags, required: required) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                    guard let self else { return }
+                    guard let self, self.sessionGeneration == generation else { return }
                     let flags = self.currentModifierFlags()
                     if self.sessionPhase == .revealed,
                        !self.checkModifiersHeld(currentFlags: flags, required: required) {
@@ -533,12 +518,9 @@ class HUDManager: @preconcurrency ObservableObject {
             currentLoopKey = activeKey.rawValue
             isLoopKeyHeld = !activeKeyWasReleased
 
-            let handleKeyUp: (NSEvent) -> Void = { [weak self] event in
-                guard Int(event.keyCode) == activeKey.rawValue else { return }
-
-                Task { @MainActor in
-                    guard let self else { return }
-                    self.handleActiveKeyReleased()
+            let handleKeyUp: (NSEvent) -> Void = sessionCallback { manager, event in
+                if Int(event.keyCode) == activeKey.rawValue {
+                    manager.handleActiveKeyReleased()
                 }
             }
 
@@ -560,27 +542,13 @@ class HUDManager: @preconcurrency ObservableObject {
 
         // Monitor Arrow Keys AND Loop Key for "Heartbeat"
         let keyMonitor = addLocalEventMonitor(.keyDown) { [weak self] event in
-            Task { @MainActor in
-                // Heartbeat: If this is the active loop key, update the timestamp
-                if let active = activeKey, Int(event.keyCode) == active.rawValue {
-                    self?.lastLocalKeyDownTime = self?.timeProvider.now
-                    return
-                }
-
-                // Stop looping if user calculates manually navigation (Arrows, etc)
-                // But NOT if it's just the loop key repeating!
-                if let active = activeKey, Int(event.keyCode) != active.rawValue {
-                    self?.stopLooping()
-                } else if activeKey == nil {
-                    self?.stopLooping()
-                }
-            }
-
+            guard let self, self.sessionGeneration == generation else { return event }
             if let active = activeKey, Int(event.keyCode) == active.rawValue {
-                return nil // Consume the event so it doesn't beep or do other things
+                self.lastLocalKeyDownTime = self.timeProvider.now
+                return nil
             }
-
-            return self?.handleKeyDown(event: event) ?? event
+            self.stopLooping()
+            return self.handleKeyDown(event: event)
         }
         if let keyMonitor = keyMonitor {
              eventMonitors.append(keyMonitor)
@@ -590,9 +558,12 @@ class HUDManager: @preconcurrency ObservableObject {
         // clicking elsewhere usually will not emit didResignActive. Keep this
         // fallback for sessions started while the app is already active, such as
         // from Settings or menu UI.
-        appResignObserver = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+        appResignObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
             Task { @MainActor in
-                 self?.hide()
+                guard let self, self.sessionGeneration == generation else { return }
+                self.hide()
             }
         }
     }
@@ -613,11 +584,9 @@ class HUDManager: @preconcurrency ObservableObject {
         loopTimer?.invalidate()
         isRepeatingLoopActive = true
         // Repeat every 125ms
-        loopTimer = timerScheduler.schedule(timeInterval: 0.125, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                self?.selectNextApp()
-            }
-        }
+        loopTimer = timerScheduler.schedule(timeInterval: 0.125, repeats: true, block: sessionCallback { manager, _ in
+            manager.selectNextApp()
+        })
     }
     
     private func stopLooping() {
@@ -687,9 +656,8 @@ class HUDManager: @preconcurrency ObservableObject {
         
         prepareHUD(items: currentItems, activeAppId: newId, shortcut: nil, reveal: true)
         
-        // Update pending ID and notify listener
+        // Commit the highlighted item on modifier release.
         self.pendingActiveAppId = newId
-        self.onSelectCallback?(newId)
     }
     
     private func handleKeyDown(event: NSEvent) -> NSEvent? {
@@ -700,8 +668,8 @@ class HUDManager: @preconcurrency ObservableObject {
         
         var nextIndex = currentIndex
         let count = currentItems.count
-        let isGrid = count > 9
-        let columns = 5
+        let isGrid = HUDLayout.usesGrid(for: count)
+        let columns = HUDLayout.columns
         
         switch event.keyCode {
         case 123: // Left
@@ -729,12 +697,9 @@ class HUDManager: @preconcurrency ObservableObject {
         if nextIndex != currentIndex {
             let newId = currentItems[nextIndex].id
             prepareHUD(items: currentItems, activeAppId: newId, shortcut: nil, reveal: true)
-            self.pendingActiveAppId = newId
-            self.onSelectCallback?(newId)
-            return nil // Consume event
+            pendingActiveAppId = newId
         }
-        
-        return event
+        return nil
     }
     
     private func isKeyDown(_ keyCode: Int) -> Bool {
@@ -831,21 +796,7 @@ class HUDManager: @preconcurrency ObservableObject {
         }
     }
 
-    private func hasVisibleWindows(pid: pid_t) -> Bool {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
-            return true
-        }
-        return list.contains { ($0[kCGWindowOwnerPID as String] as? Int32) == pid }
-    }
-
-    @discardableResult
-    private func advanceActivationAttemptGeneration() -> Int {
-        activationAttemptGeneration += 1
-        return activationAttemptGeneration
-    }
-
-    private func activateRunningTargetApp(_ app: NSRunningApplication) {
-        let activationGeneration = advanceActivationAttemptGeneration()
+    private func activateRunningTargetApp(_ app: NSRunningApplication, intent: AppSwitchIntent) {
         let didActivate: Bool
         if isAppActive() {
             yieldActivationToRunningApplication(app)
@@ -861,8 +812,7 @@ class HUDManager: @preconcurrency ObservableObject {
         )
 
         scheduleActivationRetry { [weak self] in
-            guard let self,
-                  self.activationAttemptGeneration == activationGeneration else {
+            guard let self, intent.isCurrent else {
                 return
             }
 
@@ -877,6 +827,7 @@ class HUDManager: @preconcurrency ObservableObject {
     }
 
     private func activateOrLaunch(bundleId: String) {
+        let intent = AppSwitchIntent.begin()
         // Resolve the real bundle ID from currentItems (bundleId may be a composite "bundleId::pid")
         let item = currentItems.first(where: { $0.id == bundleId || $0.bundleId == bundleId })
         let realBundleId = item?.bundleId ?? bundleId
@@ -888,23 +839,21 @@ class HUDManager: @preconcurrency ObservableObject {
             // Quick-tap blind switching can happen while ShortcutCycle is still the
             // active app (for example with Settings or menu UI involved). Yield our
             // activation first so the target app can take frontmost focus reliably.
-            activateRunningTargetApp(app)
+            activateRunningTargetApp(app, intent: intent)
             // If all windows are minimized, activate() succeeds but nothing appears on screen.
             // After a short delay, check via CGWindowList (no Accessibility permission needed);
             // if no visible windows exist, re-activate the specific instance to ensure it is
             // frontmost, then call openApplication so that instance receives
             // applicationShouldHandleReopen and restores its minimized windows.
-            scheduleVisibleWindowRecheck { [weak self] in
-                guard let self else { return }
-                guard !self.hasVisibleWindowsForPID(pid) else { return }
-                self.activateRunningTargetApp(app)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                    self?.launchApp(bundleIdentifier: realBundleId)
-                }
-            }
+            intent.restoreWindowsIfNeeded(
+                scheduleCheck: scheduleVisibleWindowRecheck,
+                scheduleReopen: scheduleActivationRetry,
+                hasVisibleWindows: { [weak self] in self?.hasVisibleWindowsForPID(pid) ?? true },
+                reactivate: { [weak self] in self?.activateRunningTargetApp(app, intent: intent) },
+                reopen: { [weak self] in self?.launchApp(bundleIdentifier: realBundleId) }
+            )
             return
         }
-        advanceActivationAttemptGeneration()
         launchApp(bundleIdentifier: realBundleId)
     }
     
@@ -926,11 +875,9 @@ class HUDManager: @preconcurrency ObservableObject {
     
     private func scheduleAutoHide() {
         hideTimer?.invalidate()
-        hideTimer = timerScheduler.schedule(timeInterval: 1.0, repeats: false) { [weak self] _ in
-            Task { @MainActor in
-                self?.hide()
-            }
-        }
+        hideTimer = timerScheduler.schedule(timeInterval: 1.0, repeats: false, block: sessionCallback { manager, _ in
+            manager.hide()
+        })
     }
 
     #if DEBUG
@@ -947,6 +894,7 @@ class HUDManager: @preconcurrency ObservableObject {
     }
 
     private func resetForScreenshotPresentation() {
+        sessionGeneration &+= 1
         hideTimer?.invalidate()
         hideTimer = nil
         revealTimer?.invalidate()
@@ -971,7 +919,6 @@ class HUDManager: @preconcurrency ObservableObject {
         sessionGroupId = nil
         sessionRequiredModifiers = nil
         activeKeyWasReleased = false
-        onSelectCallback = nil
         onFinalizeCallback = nil
     }
     #endif
@@ -998,6 +945,7 @@ class HUDManager: @preconcurrency ObservableObject {
             return
         }
 
+        sessionGeneration &+= 1
         fireOnFinalizeIfNeeded()
         let hadRevealedHUD = isHUDRevealedThisSession()
         window?.orderOut(nil)
@@ -1029,6 +977,8 @@ class HUDManager: @preconcurrency ObservableObject {
         revealTimer = nil
         lastLocalKeyDownTime = nil
         lastRequestTime = nil
+        isLoopKeyHeld = false
+        currentItems = []
         stopLooping()
         
         clearEventMonitors()

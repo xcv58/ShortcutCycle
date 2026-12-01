@@ -3,6 +3,17 @@ import Foundation
 /// Pure filtering logic for HUD app items.
 /// Extracted into Core so it can be unit-tested with injectable dependencies.
 public enum HUDItemFilter {
+    /// Read the window list once per filter operation, and only for profiles
+    /// whose visibility matters. An unavailable snapshot preserves all profiles.
+    public static func filter(
+        _ items: [HUDAppItem],
+        isHidden: (pid_t) -> Bool,
+        visibleWindowOwners: () -> Set<pid_t>?
+    ) -> [HUDAppItem] {
+        lazy var owners = visibleWindowOwners()
+        return filter(items, isHidden: isHidden, hasVisibleWindows: { owners?.contains($0) ?? true })
+    }
+
     /// Filter a list of HUD items for multi-profile apps.
     ///
     /// Rules:

@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 
 import Combine
@@ -284,6 +285,142 @@ final class PressAndHoldTests: XCTestCase {
                 keyCode: UInt16(keyCode)
             )
         )
+    }
+
+    func testClickCommitsOneWinnerAndRestoresItOnGroupReturn() async throws {
+        let defaults = UserDefaults.standard
+        let original = defaults.object(forKey: "showHUD")
+        defaults.set(true, forKey: "showHUD")
+        defer { defaults.set(original, forKey: "showHUD") }
+
+        let suite = "HUD-Selection-\(UUID().uuidString)"
+        let isolated = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { isolated.removePersistentDomain(forName: suite) }
+        let store = GroupStore(userDefaults: isolated, autoBackupEnabled: false)
+        let items = ["a", "b", "c"].map { HUDAppItem(id: $0, name: $0, icon: nil, isRunning: true) }
+        let apps = items.map { AppItem(bundleIdentifier: $0.bundleId, name: $0.name) }
+        let first = AppGroup(name: "First", apps: apps, openAppIfNeeded: true)
+        let other = AppGroup(name: "Other", apps: apps, openAppIfNeeded: true)
+        store.groups = [first, other]
+
+        var window: NSWindow?
+        var activated: [String] = []
+        manager.presentHUDWindow = { window = $0 }
+        manager.activatePendingTargetApp = { activated.append($0) }
+        let switcher = AppSwitcher.shared
+        switcher.cycle(in: first, items: items, store: store, frontmostAppId: "outside")
+        XCTAssertTrue(timerMock.fireLastNonRepeatingTimer())
+        let revealed = await eventually { self.manager.isVisible }
+        XCTAssertTrue(revealed)
+        XCTAssertNil(store.groups[0].lastActiveAppBundleId)
+        let hosting = try XCTUnwrap(window?.contentView as? NSHostingView<AppSwitcherHUDView>)
+        try XCTUnwrap(hosting.rootView.onSelect)("c")
+        let clicked = await eventually { !self.manager.isSessionActive }
+        XCTAssertTrue(clicked)
+        XCTAssertEqual(activated, ["c"])
+        XCTAssertEqual(store.groups[0].lastActiveAppBundleId, "c")
+        XCTAssertEqual(store.groups[0].mruOrder?.first, "c")
+
+        switcher.cycle(in: other, items: items, store: store, frontmostAppId: "outside")
+        XCTAssertEqual(manager.currentSelectedAppId, "a")
+        switcher.cycle(in: store.groups[0], items: items, store: store, frontmostAppId: "a")
+        XCTAssertEqual(manager.currentSelectedAppId, "c")
+        XCTAssertNil(store.groups[1].lastActiveAppBundleId)
+        XCTAssertEqual(activated, ["c"], "Replacing the other group must discard its pending target")
+        manager.cancelSession()
+    }
+
+    func testGroupTakeoverDiscardsOldReleaseMonitorsAndTimers() async throws {
+        let first = UUID(), second = UUID()
+        let item = HUDAppItem(id: "shared", name: "Shared", icon: nil, isRunning: true)
+        var finalized: [String] = []
+        manager.activatePendingTargetApp = { _ in }
+        manager.currentModifierFlags = { [.option] }
+        manager.scheduleShow(items: [item], activeAppId: item.id, groupId: first,
+                             modifierFlags: [.option], shortcut: "Option+1", activeKey: .one,
+                             onFinalize: { _ in XCTFail("Old group must not finalize") })
+        let oldFlags = try XCTUnwrap(latestLocalMonitorHandler(for: .flagsChanged))
+        let oldReveal = try XCTUnwrap(timerMock.scheduledTimers.last)
+        _ = oldFlags(try makeFlagsChangedEvent(modifierFlags: []))
+        oldReveal.3(oldReveal.2)
+        manager.scheduleShow(items: [item], activeAppId: item.id, groupId: second,
+                             modifierFlags: [.command], shortcut: "Command+2", activeKey: .two,
+                             onFinalize: { finalized.append($0) })
+        await drainMainActorQueue()
+        manager.currentModifierFlags = { [] }
+        manager.handleShortcutKeyUp(for: first)
+        XCTAssertTrue(manager.isSessionActive)
+        XCTAssertFalse(manager.isVisible)
+        XCTAssertEqual(manager.currentLoopKey, KeyboardShortcuts.Key.two.rawValue)
+        manager.handleShortcutKeyUp(for: second)
+        XCTAssertFalse(manager.isSessionActive)
+        XCTAssertEqual(finalized, ["shared"])
+    }
+
+    func testArrowNavigationUsesTheDisplayedLayoutAndConsumesHandledEvents() throws {
+        manager.currentModifierFlags = { [.option] }
+        manager.activatePendingTargetApp = { _ in }
+        for (count, expected) in [(5, "2"), (6, "6"), (9, "6"), (10, "6")] {
+            let items = (1...count).map { HUDAppItem(id: String($0), name: String($0), icon: nil, isRunning: true) }
+            manager.scheduleShow(items: items, activeAppId: "1", modifierFlags: [.option],
+                                 shortcut: "Option+1", activeKey: .one, immediate: true)
+            let handle = try XCTUnwrap(latestLocalMonitorHandler(for: .keyDown))
+            XCTAssertNil(handle(try makeKeyEvent(type: .keyDown, keyCode: 125)))
+            XCTAssertEqual(manager.currentSelectedAppId, expected)
+            XCTAssertNil(handle(try makeKeyEvent(type: .keyDown, keyCode: 126)))
+            XCTAssertEqual(manager.currentSelectedAppId, "1")
+            XCTAssertNotNil(handle(try makeKeyEvent(type: .keyDown, keyCode: 0)))
+            manager.cancelSession()
+        }
+    }
+
+    func testCurrentRecoveryReopensOnlyWhenTheTargetHasNoVisibleWindows() {
+        for visible in [true, false] {
+            var actions: [String] = []
+            AppSwitchIntent.begin().restoreWindowsIfNeeded(
+                scheduleCheck: { $0() }, scheduleReopen: { $0() },
+                hasVisibleWindows: { visible },
+                reactivate: { actions.append("reactivate") }, reopen: { actions.append("reopen") }
+            )
+            XCTAssertEqual(actions, visible ? [] : ["reactivate", "reopen"])
+        }
+    }
+
+    func testAcceptedSwitchInvalidatesBothStagesOfWindowRecoveryWithEitherHUDSetting() throws {
+        let original = UserDefaults.standard.object(forKey: "showHUD")
+        defer { UserDefaults.standard.set(original, forKey: "showHUD") }
+        let suite = "HUD-Recovery-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = GroupStore(userDefaults: defaults, autoBackupEnabled: false)
+        let stopped = HUDAppItem(bundleId: "test.shortcutcycle.absent.\(UUID())", name: "Stopped", icon: nil)
+        let running = HUDAppItem(id: "running", name: "Running", icon: nil, isRunning: true)
+        let items = [stopped, running]
+        manager.activatePendingTargetApp = { _ in }
+
+        for showHUD in [true, false] {
+            UserDefaults.standard.set(showHUD, forKey: "showHUD")
+            for beforeReopen in [false, true] {
+                let group = AppGroup(name: "New target", apps: items.map {
+                    AppItem(bundleIdentifier: $0.bundleId, name: $0.name)
+                }, openAppIfNeeded: true)
+                store.groups = [group]
+                var check: (@MainActor @Sendable () -> Void)?
+                var reopen: (@MainActor @Sendable () -> Void)?
+                var actions: [String] = []
+                AppSwitchIntent.begin().restoreWindowsIfNeeded(
+                    scheduleCheck: { check = $0 }, scheduleReopen: { reopen = $0 },
+                    hasVisibleWindows: { actions.append("check"); return false },
+                    reactivate: { actions.append("reactivate") }, reopen: { actions.append("reopen") }
+                )
+                if beforeReopen { try XCTUnwrap(check)() }
+                AppSwitcher.shared.cycle(in: group, items: items, store: store, frontmostAppId: "outside")
+                if beforeReopen { try XCTUnwrap(reopen)() } else { try XCTUnwrap(check)() }
+                XCTAssertEqual(actions, beforeReopen ? ["check", "reactivate"] : [])
+                XCTAssertEqual(manager.isSessionActive, showHUD)
+                manager.cancelSession()
+            }
+        }
     }
 
     // MARK: - Basic HUD Timing Tests

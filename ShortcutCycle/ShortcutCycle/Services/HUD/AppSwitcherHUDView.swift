@@ -69,6 +69,11 @@ struct AppSwitcherHUDView: View {
 
 /// Presentation shared by the floating switcher and the settings preview.
 /// Window appearance, preferences, and input handling stay with their callers.
+enum HUDLayout {
+    static let columns = 5
+    static func usesGrid(for itemCount: Int) -> Bool { itemCount > columns }
+}
+
 struct HUDContentView: View {
     let apps: [HUDAppItem]
     let activeAppId: String
@@ -81,7 +86,7 @@ struct HUDContentView: View {
     var body: some View {
         VStack(spacing: 20) {
             Group {
-                if apps.count > 5 {
+                if HUDLayout.usesGrid(for: apps.count) {
                     gridLayout
                 } else {
                     horizontalListLayout
@@ -111,7 +116,7 @@ struct HUDContentView: View {
     private var gridLayout: some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(80), spacing: 30), count: 5), spacing: 30) {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(80), spacing: 30), count: HUDLayout.columns), spacing: 30) {
                     ForEach(apps) { app in
                         hudButton(for: app)
                     }
