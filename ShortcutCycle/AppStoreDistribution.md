@@ -29,6 +29,14 @@ Recommended launch pricing: one-time purchase at Tier 4.
 
 ## 3. Build Versioning
 
+### Internal TestFlight builds from `master`
+
+The `Main` Xcode Cloud workflow watches `master` for changes to any file. A merge that changes files triggers a macOS archive for App Store Connect. After the archive succeeds, the TestFlight Internal Testing post-action distributes the build to `shortcutcycle tester`. Merges can use the same marketing version while its upload train is open.
+
+To verify a merge, open the build overview in Xcode Cloud. Check that **Last Commit** matches the merge SHA and **Start Condition** shows a branch change. Then check that the internal testing post-action succeeded and the new build appears in the group's TestFlight builds.
+
+### Build numbers
+
 `CURRENT_PROJECT_VERSION` (build number) must be unique for each TestFlight/App Store upload.
 
 Both local archives and Xcode Cloud builds use the same version-sync script:
