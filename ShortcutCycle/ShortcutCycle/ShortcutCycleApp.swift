@@ -82,7 +82,7 @@ struct AppCommands: Commands {
                 GroupStore.shared.isAddingGroup = true
             }
             .keyboardShortcut("n", modifiers: .command)
-            .disabled(selectedTab == nil)
+            .disabled(selectedTab == nil || GroupStore.shared.needsGroupRecovery)
 
             Button("Delete Group") {
                 NotificationCenter.default.post(name: .deleteGroupRequested, object: nil)
@@ -103,6 +103,7 @@ struct AppCommands: Commands {
                 appTheme = appTheme.toggledAppearance(
                     using: NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua])
                 )
+                GroupStore.shared.configurationDidChange()
             }
             .keyboardShortcut("a", modifiers: [.command, .control])
 
@@ -397,10 +398,21 @@ enum ShortcutCycleURLRouter {
         openSettingsWindow(tab: tab)
     }
 
-    static func handle(_ url: URL) {
+    static func handle(_ url: URL, store suppliedStore: GroupStore? = nil) {
         guard let command = ShortcutCycleURLParser.parse(url) else { return }
 
-        let store = GroupStore.shared
+        let store = suppliedStore ?? GroupStore.shared
+
+        if store.needsGroupRecovery {
+            switch command {
+            case .createGroup, .deleteGroup, .renameGroup, .reorderGroup, .addApp, .removeApp,
+                 .enableGroup, .disableGroup, .toggleGroup, .backup:
+                openSettingsWindow(tab: .groups)
+                return
+            default:
+                break
+            }
+        }
 
         switch command {
         case .openSettings(let tab):
@@ -430,7 +442,7 @@ enum ShortcutCycleURLRouter {
             store.flushPendingSave()
             store.flushPendingBackup()
         case .setSetting(let key, let value):
-            applySetting(key: key, value: value)
+            applySetting(key: key, value: value, store: store)
         case .exportSettings(let path):
             exportSettings(to: path, store: store)
         case .importSettings(let path):
@@ -582,7 +594,8 @@ enum ShortcutCycleURLRouter {
         NotificationCenter.default.post(name: .shortcutsNeedUpdate, object: nil)
     }
 
-    private static func applySetting(key: String, value: String) {
+    static func applySetting(key: String, value: String, store: GroupStore) {
+        let previous = AppSettings.current()
         switch key {
         case "showhud", "hud":
             guard let boolValue = URLRouterLogic.parseBool(value) else { return }
@@ -601,10 +614,12 @@ enum ShortcutCycleURLRouter {
             LanguageManager.shared.syncAppleLanguages(for: language)
         case "openatlogin", "launchatlogin":
             guard let boolValue = URLRouterLogic.parseBool(value) else { return }
-            LaunchAtLoginManager.shared.isEnabled = boolValue
+            LaunchAtLoginManager.shared.setEnabled(boolValue)
+            return
         default:
-            break
+            return
         }
+        if AppSettings.current() != previous { store.configurationDidChange() }
     }
 
     private static func exportSettings(to rawPath: String?, store: GroupStore) {
@@ -671,12 +686,26 @@ enum ShortcutCycleURLRouter {
             case .rejected(let rejection):
                 let language = UserDefaults.standard.string(forKey: "selectedLanguage") ?? "system"
                 presentURLCommandError(rejection.message { $0.localized(language: language) })
+            case .recoveryPreservationFailed(let reason):
+                presentURLCommandError(reason)
             case .invalidVersion:
                 presentURLCommandError(SettingsExportError.invalidVersion.localizedDescription)
             }
         } catch {
             presentURLCommandError("Failed to import settings from \(fileURL.path): \(error.localizedDescription)")
         }
+    }
+
+    static func restoreConfirmation(filename: String, language: String) -> NSAlert {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Restore Backup?".localized(language: language)
+        let source = String(format: "Restore from %@?".localized(language: language), filename)
+        let explanation = "This will replace all current groups and settings with the selected backup. This action cannot be undone.".localized(language: language)
+        alert.informativeText = source + "\n\n" + explanation
+        alert.addButton(withTitle: "Restore".localized(language: language))
+        alert.addButton(withTitle: "Cancel".localized(language: language))
+        return alert
     }
 
     private static func restoreBackup(target: URLBackupTarget?, store: GroupStore) {
@@ -693,12 +722,8 @@ enum ShortcutCycleURLRouter {
             return
         }
 
-        let alert = NSAlert()
-        alert.messageText = "Restore Backup?"
-        alert.informativeText = "This will replace all current groups and settings with the backup from \(backupURL.lastPathComponent)."
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: "Restore")
-        alert.addButton(withTitle: "Cancel")
+        let language = UserDefaults.standard.string(forKey: "selectedLanguage") ?? "system"
+        let alert = restoreConfirmation(filename: backupURL.lastPathComponent, language: language)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
         let data: Data
@@ -720,6 +745,8 @@ enum ShortcutCycleURLRouter {
             case .rejected(let rejection):
                 let language = UserDefaults.standard.string(forKey: "selectedLanguage") ?? "system"
                 presentURLCommandError(rejection.message { $0.localized(language: language) })
+            case .recoveryPreservationFailed(let reason):
+                presentURLCommandError(reason)
             case .invalidVersion:
                 presentURLCommandError(SettingsExportError.invalidVersion.localizedDescription)
             }

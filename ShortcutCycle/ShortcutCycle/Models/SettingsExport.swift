@@ -157,6 +157,19 @@ public struct SettingsExport: Codable {
         )
     }
 
+    /// UUID text in v3 files can use either case. An ambiguous assignment must
+    /// be rejected before import resets the currently registered shortcuts.
+    var shortcutsByGroupID: [UUID: ShortcutData]? {
+        var result: [UUID: ShortcutData] = [:]
+        let groupIDs = Set(groups.map(\.id))
+        for (key, value) in shortcuts ?? [:] {
+            guard let id = UUID(uuidString: key), groupIDs.contains(id) else { continue }
+            if let previous = result[id], previous != value { return nil }
+            result[id] = value
+        }
+        return result
+    }
+
     /// Validate every imported shortcut before replacing the persisted set.
     ///
     /// Duplicate shortcuts in the payload are rejected here. Runtime-specific
@@ -169,6 +182,7 @@ public struct SettingsExport: Codable {
             ShortcutAssignmentOwner
         ) -> ShortcutAssignmentRejection?
     ) -> ShortcutAssignmentRejection? {
+        guard let shortcutsByGroupID else { return .invalidShortcut }
         var assignments: [(group: AppGroup, shortcut: KeyboardShortcuts.Shortcut)] = []
 
         for group in groups {
@@ -180,8 +194,7 @@ public struct SettingsExport: Codable {
                 }
             }
 
-            let key = group.id.uuidString
-            if let data = shortcuts?[key] {
+            if let data = shortcutsByGroupID[group.id] {
                 if let rejection = ShortcutAssignmentEligibility.rejection(for: data) {
                     return rejection
                 }
@@ -232,6 +245,9 @@ public struct SettingsExport: Codable {
             let export = try decoder.decode(SettingsExport.self, from: data)
             guard export.version == currentVersion else {
                 return .failure(.invalidVersion)
+            }
+            guard export.shortcutsByGroupID != nil else {
+                return .failure(.invalidFormat("Conflicting shortcut assignments for the same group"))
             }
             return .success(export)
         } catch {

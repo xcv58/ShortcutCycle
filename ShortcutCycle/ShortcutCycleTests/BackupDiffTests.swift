@@ -174,6 +174,50 @@ final class BackupDiffTests: XCTestCase {
         XCTAssertTrue(diff.groupDiffs[0].groupChanges.contains { $0.key == "Cycling Mode" })
     }
 
+    func testPreviewResolvesShortcutUUIDCaseAndShowsActualAssignmentChanges() throws {
+        let id = try XCTUnwrap(UUID(uuidString: "DDDDDDDD-1111-4222-8333-444444444444"))
+        let group = makeGroup(id: id, name: "Group")
+        let a = makeShortcut(KeyboardShortcuts.Key.a.rawValue, 256)
+        let b = makeShortcut(KeyboardShortcuts.Key.b.rawValue, 256)
+        let before = makeExport(groups: [group], shortcuts: [id.uuidString: a])
+        let same = makeExport(groups: [group], shortcuts: [id.uuidString.lowercased(): a, id.uuidString: a])
+        XCTAssertFalse(BackupDiff.compute(before: before, after: same).hasChanges)
+        let after = makeExport(groups: [group], shortcuts: [id.uuidString.lowercased(): b])
+        let diff = BackupDiff.compute(before: before, after: after)
+        XCTAssertTrue(diff.hasChanges)
+        let change = try XCTUnwrap(diff.groupDiffs.first?.groupChanges.first)
+        XCTAssertEqual(change.key, "Keyboard Shortcut")
+        XCTAssertEqual(change.oldValue, "⌘ + A")
+        XCTAssertEqual(change.newValue, "⌘ + B")
+    }
+
+    func testPureGroupReorderShowsNewOrderAndOneBasedPositions() {
+        let a = makeGroup(name: "A"), b = makeGroup(name: "B"), c = makeGroup(name: "C")
+        let diff = BackupDiff.compute(before: makeExport(groups: [a, b, c]), after: makeExport(groups: [b, a, c]))
+        XCTAssertTrue(diff.hasChanges)
+        XCTAssertTrue(diff.settingChanges.isEmpty)
+        XCTAssertEqual(diff.groupDiffs.map(\.id), [b.id, a.id, c.id])
+        XCTAssertEqual(diff.groupDiffs.map(\.status), [.modified, .modified, .unchanged])
+        let changes = diff.groupDiffs.flatMap(\.groupChanges)
+        XCTAssertEqual(changes.map(\.key), ["Group Position", "Group Position"])
+        XCTAssertEqual(changes.map(\.oldValue), ["2", "1"])
+        XCTAssertEqual(changes.map(\.newValue), ["1", "2"])
+    }
+
+    func testGroupInsertionAndDeletionPreserveSurvivingGroupPositionsInPreview() {
+        let a = makeGroup(name: "A"), b = makeGroup(name: "B"), c = makeGroup(name: "C")
+        let original = makeExport(groups: [a, b])
+        let inserted = makeExport(groups: [c, a, b])
+        let addition = BackupDiff.compute(before: original, after: inserted)
+        let deletion = BackupDiff.compute(before: inserted, after: original)
+        XCTAssertEqual(addition.groupDiffs.map(\.id), [c.id, a.id, b.id])
+        XCTAssertEqual(addition.groupDiffs.map(\.status), [.added, .unchanged, .unchanged])
+        XCTAssertEqual(deletion.groupDiffs.map(\.id), [a.id, b.id, c.id])
+        XCTAssertEqual(deletion.groupDiffs.map(\.status), [.unchanged, .unchanged, .removed])
+        XCTAssertTrue(addition.groupDiffs.flatMap(\.groupChanges).isEmpty)
+        XCTAssertTrue(deletion.groupDiffs.flatMap(\.groupChanges).isEmpty)
+    }
+
     func testGroupShortcutChangeDetected() {
         let groupId = UUID()
         let group = makeGroup(id: groupId, name: "Group")

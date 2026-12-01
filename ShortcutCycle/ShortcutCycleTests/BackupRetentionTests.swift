@@ -55,6 +55,16 @@ final class BackupRetentionTests: XCTestCase {
         XCTAssertEqual(result.count, 0, "All files under 1 hour old should be kept")
     }
 
+    func testBackwardsClockTreatsFutureCheckpointsAsRecentAndRespectsCap() {
+        let future = [file(minutesAgo: -10), file(minutesAgo: -5)]
+        let current = file(minutesAgo: 0)
+        let files = future + [current]
+        XCTAssertTrue(BackupRetention.filesToDelete(from: files, now: now).isEmpty)
+        XCTAssertEqual(BackupRetention.filesToDelete(from: files, now: now, maxCount: 2), [current.url])
+        let capped = BackupRetention.filesToDelete(from: files, now: now, maxCount: 2, preserving: current.url)
+        XCTAssertEqual(capped, [future[1].url])
+    }
+
     // MARK: - Hourly tier (1h–24h): thin to 1 per hour
 
     func testHourlyTierThinsToOnePerHour() {

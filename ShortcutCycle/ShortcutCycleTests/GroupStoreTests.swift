@@ -38,7 +38,7 @@ private final class FailingCreateDirectoryFileManager: FileManager {
     }
 }
 
-private final class IsolatedAppSupportFileManager: FileManager {
+final class IsolatedAppSupportFileManager: FileManager {
     let appSupportURL: URL
 
     init(appSupportURL: URL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)) {
@@ -713,11 +713,86 @@ final class GroupStoreTests: XCTestCase {
         // Make a change
         _ = store.addGroup(name: "Changed")
 
-        // Small delay to ensure different timestamp
-        Thread.sleep(forTimeInterval: 1.1)
-
         let second = store.manualBackup()
         XCTAssertEqual(second, .saved)
+    }
+
+    func testIdenticalBackupTimestampsPublishEveryDistinctCheckpoint() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let isolated = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
+        let fixedDate = Date(timeIntervalSinceReferenceDate: 123_456)
+        let payloads = ["first", "second", "third"].map { Data($0.utf8) }
+        for payload in payloads {
+            try isolated.writeBackup(payload, at: fixedDate)
+        }
+        let urls = try FileManager.default.contentsOfDirectory(at: isolated.backupDirectory, includingPropertiesForKeys: nil)
+        XCTAssertEqual(urls.count, payloads.count)
+        XCTAssertTrue(urls.allSatisfy { $0.lastPathComponent.hasPrefix("backup ") && $0.pathExtension == "json" })
+        XCTAssertEqual(Set(try urls.map { try Data(contentsOf: $0) }), Set(payloads))
+    }
+
+    func testManualBackupDedupesAgainstSameFileAsLatestURLRestoreWhenDatesTie() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let isolated = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
+        let directory = isolated.backupDirectory
+        let first = directory.appendingPathComponent("backup a.json")
+        let last = directory.appendingPathComponent("backup b.json")
+        try isolated.exportData().write(to: last)
+        try Data("older snapshot".utf8).write(to: first)
+        let commonDate = Date(timeIntervalSinceReferenceDate: 123_456)
+        for file in [first, last] {
+            try files.setAttributes([.creationDate: commonDate], ofItemAtPath: file.path)
+        }
+        XCTAssertEqual(URLCommandFileValidation.creationDate(for: first), URLCommandFileValidation.creationDate(for: last))
+        let latest = try URLCommandFileValidation.resolveBackupURL(
+            target: nil, backupDirectory: directory, home: files.appSupportURL
+        ).get()
+        XCTAssertEqual(latest.lastPathComponent, last.lastPathComponent)
+        XCTAssertEqual(isolated.manualBackup(), .noChange)
+    }
+
+    func testFailedAtomicPublicationRemovesOnlyTheStagingFile() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let isolated = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
+        let staged = isolated.backupDirectory.appendingPathComponent(".staged")
+        try Data("checkpoint".utf8).write(to: staged)
+        // NAME_MAX forces the final rename to fail after staging succeeded.
+        XCTAssertThrowsError(try isolated.publishStagedBackup(staged, timestamp: String(repeating: "a", count: 256)))
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: isolated.backupDirectory.path).isEmpty)
+    }
+
+    func testConfigurationChangesFlushLatestSettingsAndShortcutOnTermination() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let isolated = GroupStore(userDefaults: userDefaults, fileManager: files)
+        let group = try XCTUnwrap(isolated.groups.first)
+        let preferences = UserDefaults.standard
+        let initialHUD = preferences.object(forKey: "showHUD")
+        defer {
+            preferences.set(initialHUD, forKey: "showHUD")
+            KeyboardShortcuts.setShortcut(nil, for: group.shortcutName)
+        }
+        preferences.set(true, forKey: "showHUD")
+        isolated.configurationDidChange() // Establish the last automatic checkpoint.
+        let initial = try FileManager.default.contentsOfDirectory(atPath: isolated.backupDirectory.path)
+        XCTAssertEqual(initial.count, 1)
+        let shortcut = KeyboardShortcuts.Shortcut(.f19)
+        KeyboardShortcuts.setShortcut(shortcut, for: group.shortcutName)
+        isolated.configurationDidChange()
+        preferences.set(false, forKey: "showHUD")
+        isolated.configurationDidChange()
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: isolated.backupDirectory.path), initial)
+        NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: nil)
+        let final = try FileManager.default.contentsOfDirectory(atPath: isolated.backupDirectory.path)
+        let added = Set(final).subtracting(initial)
+        XCTAssertEqual(added.count, 1)
+        let payload = try Data(contentsOf: isolated.backupDirectory.appendingPathComponent(XCTUnwrap(added.first)))
+        let saved = try SettingsExport.validate(data: payload).get()
+        XCTAssertEqual(saved.settings?.showHUD, false)
+        XCTAssertEqual(saved.shortcuts?[group.id.uuidString], ShortcutData(shortcut))
     }
 
     func testManualBackupReturnsErrorWhenDirectoryCreationFails() {
@@ -764,17 +839,88 @@ final class GroupStoreTests: XCTestCase {
 
     // MARK: - Corrupt Data Recovery
 
-    func testCorruptDataFallsBackToDefaults() {
-        // Write corrupt data to the save key
-        userDefaults.set("not valid json data".data(using: .utf8), forKey: "ShortcutCycle.Groups")
+    func testUnreadableGroupsRemainRecoverableAcrossLaunchesUntilExplicitReset() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let good = AppGroup(name: "Recoverable Group")
+        let goodJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(good))
+        let original = try JSONSerialization.data(withJSONObject: [goodJSON, ["id": "broken"]])
+        userDefaults.set(original, forKey: "ShortcutCycle.Groups")
+        let damaged = GroupStore(userDefaults: userDefaults, saveDebounceInterval: 60, fileManager: files)
+        XCTAssertTrue(damaged.needsGroupRecovery)
+        XCTAssertTrue(damaged.groups.isEmpty)
+        XCTAssertNil(damaged.selectedGroupId)
+        let archive = try XCTUnwrap(damaged.recoveryFileURL)
+        XCTAssertEqual(try Data(contentsOf: archive), original)
+        XCTAssertFalse(archive.lastPathComponent.hasPrefix("backup "))
 
-        // Create a new store — it should recover gracefully with defaults
-        let corruptStore = GroupStore(userDefaults: userDefaults)
+        let existing = KeyboardShortcuts.Shortcut(.f19)
+        KeyboardShortcuts.setShortcut(existing, for: good.shortcutName)
+        defer { KeyboardShortcuts.setShortcut(nil, for: good.shortcutName) }
+        _ = damaged.addGroup(name: "Transient edit")
+        damaged.deleteGroup(good)
+        damaged.moveGroups(from: IndexSet(integer: 0), to: 1)
+        damaged.configurationDidChange()
+        NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: nil)
+        XCTAssertEqual(KeyboardShortcuts.getShortcut(for: good.shortcutName), existing)
+        XCTAssertThrowsError(try damaged.exportData())
+        guard case .error = damaged.manualBackup() else { return XCTFail("Recovery must block misleading backups") }
+        XCTAssertEqual(userDefaults.data(forKey: "ShortcutCycle.Groups"), original)
 
-        XCTAssertEqual(corruptStore.groups.count, 2)
-        XCTAssertEqual(corruptStore.groups.first?.name, "Browsers")
+        let reopened = GroupStore(userDefaults: userDefaults, saveDebounceInterval: 60, fileManager: files)
+        XCTAssertTrue(reopened.needsGroupRecovery)
+        XCTAssertEqual(reopened.recoveryFileURL, archive)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: reopened.backupDirectory.path).count, 1)
+        try FileManager.default.removeItem(at: archive)
+        try reopened.recoverWithDefaultGroups()
+        XCTAssertFalse(reopened.needsGroupRecovery)
+        XCTAssertEqual(try Data(contentsOf: archive), original)
+        let replacement = try XCTUnwrap(userDefaults.data(forKey: "ShortcutCycle.Groups"))
+        XCTAssertEqual(try JSONDecoder().decode([AppGroup].self, from: replacement).map(\.name), ["Browsers", "Chat"])
+        let initialIDs = reopened.groups.map(\.id)
+        try reopened.recoverWithDefaultGroups()
+        XCTAssertEqual(reopened.groups.map(\.id), initialIDs)
+    }
 
-        try? FileManager.default.removeItem(at: corruptStore.backupDirectory)
+    func testRecoveryRequiresPreservationBeforeReplacingGroupsOrShortcuts() throws {
+        let original = Data("unreadable".utf8)
+        userDefaults.set(original, forKey: "ShortcutCycle.Groups")
+        let damaged = GroupStore(userDefaults: userDefaults, fileManager: FailingCreateDirectoryFileManager())
+        XCTAssertNil(damaged.recoveryFileURL)
+        XCTAssertThrowsError(try damaged.recoverWithDefaultGroups())
+        let group = AppGroup(name: "From backup")
+        let payload = SettingsExport(groups: [group])
+        guard case .recoveryPreservationFailed = damaged.applyImport(payload, validatingShortcutsWith: { _, _ in
+            XCTFail("Shortcut writes cannot begin before preserving the primary preference")
+            return nil
+        }) else { return XCTFail("Expected failed preservation") }
+        XCTAssertTrue(damaged.needsGroupRecovery)
+        XCTAssertEqual(userDefaults.data(forKey: "ShortcutCycle.Groups"), original)
+        userDefaults.removeObject(forKey: "ShortcutCycle.Groups")
+        XCTAssertThrowsError(try damaged.recoverWithDefaultGroups())
+        XCTAssertTrue(damaged.needsGroupRecovery)
+    }
+
+    func testConfirmedImportRecoversNonDataPreferenceAndPreservesIt() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let original = ["legacy": "recoverable text"]
+        userDefaults.set(original, forKey: "ShortcutCycle.Groups")
+        let damaged = GroupStore(userDefaults: userDefaults, saveDebounceInterval: 60, fileManager: files)
+        let copy = try Data(contentsOf: XCTUnwrap(damaged.recoveryFileURL))
+        XCTAssertEqual(try PropertyListSerialization.propertyList(from: copy, options: [], format: nil) as? [String: String], original)
+
+        let group = AppGroup(name: "Restored")
+        let payload = SettingsExport(groups: [group], shortcuts: [group.id.uuidString: ShortcutData(KeyboardShortcuts.Shortcut(.f18))])
+        defer { KeyboardShortcuts.setShortcut(nil, for: group.shortcutName) }
+        XCTAssertEqual(damaged.applyImport(payload) { _, _ in .invalidShortcut }, .rejected(.invalidShortcut))
+        XCTAssertTrue(damaged.needsGroupRecovery)
+        XCTAssertEqual(userDefaults.dictionary(forKey: "ShortcutCycle.Groups") as? [String: String], original)
+        XCTAssertEqual(damaged.applyImport(payload) { _, _ in nil }, .applied)
+        XCTAssertFalse(damaged.needsGroupRecovery)
+        XCTAssertEqual(damaged.groups.map(\.name), ["Restored"])
+        let persisted = try XCTUnwrap(userDefaults.data(forKey: "ShortcutCycle.Groups"))
+        XCTAssertEqual(try JSONDecoder().decode([AppGroup].self, from: persisted).map(\.id), [group.id])
     }
 
     // MARK: - Apply Import
@@ -1226,9 +1372,6 @@ final class GroupStoreTests: XCTestCase {
 
         // First change triggers immediate backup
         _ = freshStore.addGroup(name: "First")
-
-        // Wait to ensure different backup timestamp (filenames use second precision)
-        Thread.sleep(forTimeInterval: 1.1)
 
         // Second change within debounce window leaves backup pending
         _ = freshStore.addGroup(name: "Second")

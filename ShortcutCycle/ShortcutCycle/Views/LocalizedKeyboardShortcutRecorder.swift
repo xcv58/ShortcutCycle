@@ -63,6 +63,7 @@ struct LocalizedKeyboardShortcutRecorder: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Keyboard Shortcut".localized(language: selectedLanguage)))
+            .accessibilityValue(Text(displayText))
             .help("Record Shortcut".localized(language: selectedLanguage))
 
             if shortcut != nil {

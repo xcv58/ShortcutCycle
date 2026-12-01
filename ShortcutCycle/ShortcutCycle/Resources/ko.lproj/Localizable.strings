@@ -194,3 +194,16 @@
 "Share your experience on the App Store." = "App Store에서 사용 경험을 공유하세요.";
 "Write a Review..." = "리뷰 작성...";
 "Opens the App Store review page." = "App Store 리뷰 페이지를 엽니다.";
+
+/* Group editing and recovery */
+"Rename Group" = "그룹 이름 변경";
+"Name" = "이름";
+"Untitled Group" = "제목 없는 그룹";
+"Group Position" = "그룹 순서";
+"Recover your groups" = "그룹 복구";
+"Your saved groups could not be read. Choose a backup or start with the default groups." = "저장된 그룹을 읽을 수 없습니다. 백업을 선택하거나 기본 그룹으로 시작하세요.";
+"Use Default Groups" = "기본 그룹 사용";
+"Start with the default groups?" = "기본 그룹으로 시작할까요?";
+"Restore from %@?" = "%@에서 복원할까요?";
+"The backup changed. Review it again before restoring." = "백업이 변경되었습니다. 복원하기 전에 다시 확인하세요.";
+"Latest backup: %@" = "최근 백업: %@";

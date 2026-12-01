@@ -84,12 +84,12 @@ struct GroupListView: View {
             }
         }
         .background(SettingsChromePalette.sidebarBackground(for: colorScheme))
-        .alert("Rename Group", isPresented: Binding(
+        .alert("Rename Group".localized(language: selectedLanguage), isPresented: Binding(
             get: { groupToRename != nil },
             set: { if !$0 { groupToRename = nil } }
         )) {
-            TextField("Name", text: $renameText)
-            Button("Rename") {
+            TextField("Name".localized(language: selectedLanguage), text: $renameText)
+            Button("Rename".localized(language: selectedLanguage)) {
                 if let group = groupToRename, !renameText.isEmpty {
                     store.renameGroup(group, newName: renameText)
                 }

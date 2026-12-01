@@ -196,3 +196,16 @@
 "Share your experience on the App Store." = "在 App Store 分享您的使用體驗。";
 "Write a Review..." = "撰寫評論...";
 "Opens the App Store review page." = "開啟 App Store 評論頁面。";
+
+/* Group editing and recovery */
+"Rename Group" = "重新命名群組";
+"Name" = "名稱";
+"Untitled Group" = "未命名群組";
+"Group Position" = "群組位置";
+"Recover your groups" = "復原群組";
+"Your saved groups could not be read. Choose a backup or start with the default groups." = "無法讀取已儲存的群組。請選擇備份，或使用預設群組重新開始。";
+"Use Default Groups" = "使用預設群組";
+"Start with the default groups?" = "要使用預設群組重新開始嗎？";
+"Restore from %@?" = "要從「%@」回復嗎？";
+"The backup changed. Review it again before restoring." = "備份已變更。請在回復前再次檢查。";
+"Latest backup: %@" = "最近的備份：%@";

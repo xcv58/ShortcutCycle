@@ -77,7 +77,7 @@ struct MenuBarView: View {
         }
         #endif
 
-        return $launchAtLogin.isEnabled
+        return launchAtLogin.enabledBinding
     }
     
     var body: some View {
@@ -188,7 +188,9 @@ struct MenuBarView: View {
                             #if DEBUG
                             guard screenshotThemeOverride == nil else { return }
                             #endif
+                            guard appTheme != theme else { return }
                             appTheme = theme
+                            store.configurationDidChange()
                         } label: {
                             Image(systemName: theme.icon)
                                 .font(.system(size: 14))
@@ -234,6 +236,7 @@ struct MenuBarView: View {
         .background(WindowAppearanceApplier(colorScheme: effectiveTheme.colorScheme))
         .preferredColorScheme(effectiveTheme.colorScheme)
         .onAppear {
+            launchAtLogin.refreshStatus()
             refreshRunningBundleIDs()
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in

@@ -194,3 +194,16 @@
 "Share your experience on the App Store." = "Поделитесь впечатлениями в App Store.";
 "Write a Review..." = "Написать отзыв...";
 "Opens the App Store review page." = "Открывает страницу отзывов в App Store.";
+
+/* Group editing and recovery */
+"Rename Group" = "Переименовать группу";
+"Name" = "Название";
+"Untitled Group" = "Группа без названия";
+"Group Position" = "Позиция группы";
+"Recover your groups" = "Восстановление групп";
+"Your saved groups could not be read. Choose a backup or start with the default groups." = "Не удалось прочитать сохранённые группы. Выберите резервную копию или начните со стандартных групп.";
+"Use Default Groups" = "Использовать стандартные группы";
+"Start with the default groups?" = "Начать со стандартных групп?";
+"Restore from %@?" = "Восстановить из %@?";
+"The backup changed. Review it again before restoring." = "Резервная копия изменилась. Проверьте её ещё раз перед восстановлением.";
+"Latest backup: %@" = "Последняя резервная копия: %@";

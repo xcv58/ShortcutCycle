@@ -79,8 +79,8 @@ public struct BackupDiff {
         let groupDiffs = computeGroupDiffs(
             before: before.groups,
             after: after.groups,
-            beforeShortcuts: before.shortcuts,
-            afterShortcuts: after.shortcuts
+            beforeShortcuts: before.shortcutsByGroupID ?? [:],
+            afterShortcuts: after.shortcutsByGroupID ?? [:]
         )
         let settingChanges = computeSettingChanges(before: before.settings, after: after.settings)
         return BackupDiff(groupDiffs: groupDiffs, settingChanges: settingChanges)
@@ -89,26 +89,32 @@ public struct BackupDiff {
     private static func computeGroupDiffs(
         before: [AppGroup],
         after: [AppGroup],
-        beforeShortcuts: [String: ShortcutData]?,
-        afterShortcuts: [String: ShortcutData]?
+        beforeShortcuts: [UUID: ShortcutData],
+        afterShortcuts: [UUID: ShortcutData]
     ) -> [GroupDiff] {
-        let beforeMap = Dictionary(uniqueKeysWithValues: before.map { ($0.id, $0) })
+        let beforeMap = Dictionary(uniqueKeysWithValues: before.enumerated().map { ($1.id, (position: $0 + 1, group: $1)) })
         let afterMap = Dictionary(uniqueKeysWithValues: after.map { ($0.id, $0) })
-        let beforeShortcutMap = normalizedShortcutMap(beforeShortcuts)
-        let afterShortcutMap = normalizedShortcutMap(afterShortcuts)
+        // Compare the order of surviving groups so an insertion or deletion
+        // alone doesn't mark every subsequent group as moved.
+        let oldIDs = before.map(\.id).filter { afterMap[$0] != nil }
+        let newIDs = after.map(\.id).filter { beforeMap[$0] != nil }
+        let moved = Set(zip(oldIDs, newIDs).compactMap { $0 == $1 ? nil : $1 })
 
         var diffs: [GroupDiff] = []
 
         // Groups in after
-        for group in after {
+        for (index, group) in after.enumerated() {
             if let old = beforeMap[group.id] {
-                let appChanges = computeAppChanges(before: old.apps, after: group.apps)
-                let groupChanges = computeGroupChanges(
-                    before: old,
+                let appChanges = computeAppChanges(before: old.group.apps, after: group.apps)
+                var groupChanges = computeGroupChanges(
+                    before: old.group,
                     after: group,
-                    beforeShortcut: beforeShortcutMap[group.id],
-                    afterShortcut: afterShortcutMap[group.id]
+                    beforeShortcut: beforeShortcuts[group.id],
+                    afterShortcut: afterShortcuts[group.id]
                 )
+                if moved.contains(group.id), old.position != index + 1 {
+                    groupChanges.append(SettingChange(key: "Group Position", oldValue: String(old.position), newValue: String(index + 1)))
+                }
                 let status: DiffStatus = (!groupChanges.isEmpty || appChanges.contains(where: { $0.status != .unchanged })) ? .modified : .unchanged
                 diffs.append(
                     GroupDiff(
@@ -177,16 +183,6 @@ public struct BackupDiff {
         }
 
         return changes
-    }
-
-    private static func normalizedShortcutMap(_ shortcuts: [String: ShortcutData]?) -> [UUID: ShortcutData] {
-        guard let shortcuts else { return [:] }
-        var result: [UUID: ShortcutData] = [:]
-        for (groupID, shortcut) in shortcuts {
-            guard let uuid = UUID(uuidString: groupID) else { continue }
-            result[uuid] = shortcut
-        }
-        return result
     }
 
     private static func shortcutLabel(_ shortcut: ShortcutData?) -> String {

@@ -1,4 +1,6 @@
 import Foundation
+import CryptoKit
+import Darwin
 import SwiftUI
 import Combine
 import KeyboardShortcuts
@@ -11,6 +13,7 @@ public enum SettingsImportResult: Equatable {
     case applied
     case rejected(ShortcutAssignmentRejection)
     case invalidVersion
+    case recoveryPreservationFailed(String)
 }
 
 /// Observable store for managing app groups with persistence
@@ -18,7 +21,9 @@ public enum SettingsImportResult: Equatable {
 public class GroupStore: ObservableObject {
     public static let shared = GroupStore()
     
-    @Published public var groups: [AppGroup] = []
+    @Published public internal(set) var groups: [AppGroup] = []
+    @Published public private(set) var needsGroupRecovery = false
+    public private(set) var recoveryFileURL: URL?
     @Published public var selectedGroupId: UUID?
     @Published public var isAddingGroup = false
     @Published public var columnVisibility: NavigationSplitViewVisibility = .all
@@ -116,6 +121,7 @@ public class GroupStore: ObservableObject {
     
     public func addGroup(name: String) -> AppGroup {
         let group = AppGroup(name: name)
+        guard !needsGroupRecovery else { return group }
         groups.append(group)
         selectedGroupId = group.id
         saveGroups()
@@ -123,6 +129,7 @@ public class GroupStore: ObservableObject {
     }
     
     public func deleteGroup(_ group: AppGroup) {
+        guard !needsGroupRecovery else { return }
         KeyboardShortcuts.setShortcut(nil, for: group.shortcutName)
         groups.removeAll { $0.id == group.id }
         if selectedGroupId == group.id {
@@ -145,6 +152,7 @@ public class GroupStore: ObservableObject {
     }
     
     public func moveGroups(from source: IndexSet, to destination: Int) {
+        guard !needsGroupRecovery else { return }
         groups.move(fromOffsets: source, toOffset: destination)
         saveGroups()
     }
@@ -243,13 +251,13 @@ public class GroupStore: ObservableObject {
         let data = try! JSONEncoder().encode(groups)
         userDefaults.set(data, forKey: saveKey)
         if triggerAutoBackup {
-            scheduleAutoBackup()
+            configurationDidChange()
         }
     }
 
-    /// Schedule a debounced auto-backup (resets timer on each call)
-    private func scheduleAutoBackup() {
-        guard autoBackupEnabled else { return }
+    /// Call after changing an exported preference or assigning a group shortcut.
+    public func configurationDidChange() {
+        guard autoBackupEnabled, !needsGroupRecovery else { return }
         backupPending = true
 
         if backupDebounceInterval <= 0 {
@@ -282,37 +290,16 @@ public class GroupStore: ObservableObject {
         backupPending = false
         lastBackupTime = Date()
 
-        guard let data = try? exportData() else { return }
-
-        // Skip backup if content is identical to the most recent backup
-        if let latestBackup = mostRecentBackupData(), contentEqual(data, latestBackup) {
-            return
+        if case .error(let message) = manualBackup() {
+            print("Failed to write auto backup: \(message)")
         }
-
-        let timestamp = Self.backupDateFormatter.string(from: Date())
-        let backupFile = backupDirectory.appendingPathComponent("backup \(timestamp).json")
-        do {
-            try data.write(to: backupFile, options: .atomic)
-        } catch {
-            print("Failed to write auto backup: \(error)")
-            return
-        }
-
-        cleanupOldBackups(in: backupDirectory)
     }
 
     /// Returns the Data contents of the most recent backup file, if any
     private func mostRecentBackupData() -> Data? {
-        let fm = fileManager
-        guard let files = try? fm.contentsOfDirectory(at: backupDirectory, includingPropertiesForKeys: [.creationDateKey]) else { return nil }
-        let latest = files
-            .filter { $0.lastPathComponent.hasPrefix("backup ") && $0.pathExtension == "json" }
-            .compactMap { url -> (URL, Date)? in
-                guard let date = (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate else { return nil }
-                return (url, date)
-            }
-            .max(by: { $0.1 < $1.1 })
-        guard let latestURL = latest?.0 else { return nil }
+        guard let latestURL = URLCommandFileValidation.sortedBackupFiles(
+            in: backupDirectory, fileManager: fileManager
+        ).first else { return nil }
         return try? Data(contentsOf: latestURL)
     }
     
@@ -336,7 +323,7 @@ public class GroupStore: ObservableObject {
 
     /// Thin old backups using GFS (Grandfather-Father-Son) retention policy.
     /// Keeps more granularity for recent backups, progressively fewer for older ones.
-    private func cleanupOldBackups(in directory: URL) {
+    private func cleanupOldBackups(in directory: URL, preserving newFile: URL) {
         guard let files = try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey]) else { return }
         let backupFiles = files
             .filter { $0.lastPathComponent.hasPrefix("backup ") && $0.pathExtension == "json" }
@@ -348,27 +335,58 @@ public class GroupStore: ObservableObject {
                 return BackupRetention.TimedFile(url: url, date: date)
             }
 
-        for url in BackupRetention.filesToDelete(from: backupFiles) {
+        for url in BackupRetention.filesToDelete(from: backupFiles, preserving: newFile) {
             try? fileManager.removeItem(at: url)
         }
     }
     
     private func loadGroups() {
-        guard let data = userDefaults.data(forKey: saveKey) else {
-            // Create default groups on first launch
+        guard let storedValue = userDefaults.object(forKey: saveKey) else {
             createDefaultGroups()
             return
         }
-        
+
         do {
+            guard let data = storedValue as? Data else { throw CocoaError(.fileReadCorruptFile) }
             groups = try JSONDecoder().decode([AppGroup].self, from: data)
             selectedGroupId = groups.first?.id
         } catch {
-            print("Failed to load groups: \(error)")
-            createDefaultGroups()
+            // Keep the original preference in place across launches. Empty groups
+            // prevent switching or editing a configuration we could only partly read.
+            needsGroupRecovery = true
+            do {
+                try preserveUnreadableGroups()
+            } catch {
+                print("Failed to preserve unreadable groups: \(error)")
+            }
         }
     }
-    
+
+    private func preserveUnreadableGroups() throws {
+        guard let original = userDefaults.object(forKey: saveKey) else { throw CocoaError(.fileReadNoSuchFile) }
+        // Preserve the exact bytes for a group payload. A preference of a different
+        // type can still be preserved losslessly as a binary property list.
+        let data = try (original as? Data) ?? PropertyListSerialization.data(
+            fromPropertyList: original, format: .binary, options: 0
+        )
+        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        let url = backupDirectory.appendingPathComponent("unreadable-groups-\(digest).data")
+        if (try? Data(contentsOf: url)) != data {
+            try data.write(to: url, options: .atomic)
+        }
+        recoveryFileURL = url
+    }
+
+    /// Replace an unreadable configuration only after the user chooses to start over.
+    public func recoverWithDefaultGroups() throws {
+        guard needsGroupRecovery else { return }
+        try preserveUnreadableGroups()
+        needsGroupRecovery = false
+        createDefaultGroups()
+        flushPendingSave()
+        NotificationCenter.default.post(name: .shortcutsNeedUpdate, object: nil)
+    }
+
     private func createDefaultGroups() {
         let browsersGroup = AppGroup(name: "Browsers", apps: [])
         let chatGroup = AppGroup(name: "Chat", apps: [])
@@ -381,23 +399,41 @@ public class GroupStore: ObservableObject {
     // MARK: - Manual Backup
 
     public func manualBackup() -> ManualBackupResult {
-        // exportData() uses JSONEncoder on trivially Codable types, cannot fail
-        guard let data = try? exportData() else { return .error("Export failed") }
-
-        if let latestBackup = mostRecentBackupData(),
-           contentEqual(data, latestBackup) {
-            return .noChange
-        }
-
-        let timestamp = Self.backupDateFormatter.string(from: Date())
-        let backupFile = backupDirectory.appendingPathComponent("backup \(timestamp).json")
         do {
-            try data.write(to: backupFile, options: .atomic)
+            let data = try exportData()
+            if let latestBackup = mostRecentBackupData(), contentEqual(data, latestBackup) {
+                return .noChange
+            }
+            try writeBackup(data, at: Date())
+            return .saved
         } catch {
             return .error("Write failed: \(error.localizedDescription)")
         }
-        cleanupOldBackups(in: backupDirectory)
-        return .saved
+    }
+
+    /// A completed staging file is renamed exclusively in the same directory.
+    /// Existing backup names remain valid even when the clock repeats a second.
+    func writeBackup(_ data: Data, at date: Date) throws {
+        let directory = backupDirectory
+        let timestamp = Self.backupDateFormatter.string(from: date)
+        let staged = directory.appendingPathComponent(".\(UUID().uuidString).tmp")
+        try data.write(to: staged, options: .withoutOverwriting)
+        let published = try publishStagedBackup(staged, timestamp: timestamp)
+        cleanupOldBackups(in: directory, preserving: published)
+    }
+
+    func publishStagedBackup(_ staged: URL, timestamp: String) throws -> URL {
+        let directory = staged.deletingLastPathComponent()
+        var destination = directory.appendingPathComponent("backup \(timestamp).json")
+        while renamex_np(staged.path, destination.path, UInt32(RENAME_EXCL)) != 0 {
+            let code = errno
+            guard code == EEXIST else {
+                try? fileManager.removeItem(at: staged)
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+            }
+            destination = directory.appendingPathComponent("backup \(timestamp) \(UUID().uuidString).json")
+        }
+        return destination
     }
 
     /// Compare two export payloads ignoring the exportDate field
@@ -428,6 +464,7 @@ public class GroupStore: ObservableObject {
     
     /// Export all settings as JSON data
     public func exportData() throws -> Data {
+        guard !needsGroupRecovery else { throw CocoaError(.fileReadCorruptFile) }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -464,18 +501,27 @@ public class GroupStore: ObservableObject {
             return .invalidVersion
         }
 
+        let isRecovering = needsGroupRecovery
+        if isRecovering {
+            do {
+                try preserveUnreadableGroups()
+            } catch {
+                return .recoveryPreservationFailed(error.localizedDescription)
+            }
+        }
+
         // Shortcut validation is a full preflight: `applyShortcuts` does not
         // persist any assignment unless every imported shortcut is accepted.
         if let rejection = payload.applyShortcuts(validatingWith: validator) {
             return .rejected(rejection)
         }
 
+        needsGroupRecovery = false
         self.groups = payload.groups
         self.selectedGroupId = groups.first?.id
-        saveGroups()
-
-        // Apply app settings if present in the current-version snapshot.
         payload.settings?.apply()
+        saveGroups()
+        if isRecovering { flushPendingSave() }
 
         // Re-register shortcuts for new groups
         NotificationCenter.default.post(name: .shortcutsNeedUpdate, object: nil)

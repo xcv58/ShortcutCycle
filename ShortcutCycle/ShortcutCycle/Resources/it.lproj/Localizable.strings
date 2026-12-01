@@ -194,3 +194,16 @@
 "Share your experience on the App Store." = "Condividi la tua esperienza su App Store.";
 "Write a Review..." = "Scrivi una recensione...";
 "Opens the App Store review page." = "Apre la pagina delle recensioni su App Store.";
+
+/* Group editing and recovery */
+"Rename Group" = "Rinomina gruppo";
+"Name" = "Nome";
+"Untitled Group" = "Gruppo senza titolo";
+"Group Position" = "Posizione del gruppo";
+"Recover your groups" = "Recupera i tuoi gruppi";
+"Your saved groups could not be read. Choose a backup or start with the default groups." = "Impossibile leggere i gruppi salvati. Scegli un backup o ricomincia con i gruppi predefiniti.";
+"Use Default Groups" = "Usa i gruppi predefiniti";
+"Start with the default groups?" = "Ricominciare con i gruppi predefiniti?";
+"Restore from %@?" = "Ripristinare da %@?";
+"The backup changed. Review it again before restoring." = "Il backup è cambiato. Controllalo di nuovo prima di ripristinarlo.";
+"Latest backup: %@" = "Ultimo backup: %@";

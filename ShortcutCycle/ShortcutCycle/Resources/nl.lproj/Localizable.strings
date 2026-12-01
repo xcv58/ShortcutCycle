@@ -194,3 +194,16 @@
 "Share your experience on the App Store." = "Deel je ervaring in de App Store.";
 "Write a Review..." = "Recensie schrijven...";
 "Opens the App Store review page." = "Opent de recensiepagina in de App Store.";
+
+/* Group editing and recovery */
+"Rename Group" = "Naam van groep wijzigen";
+"Name" = "Naam";
+"Untitled Group" = "Naamloze groep";
+"Group Position" = "Groepspositie";
+"Recover your groups" = "Je groepen herstellen";
+"Your saved groups could not be read. Choose a backup or start with the default groups." = "Je bewaarde groepen konden niet worden gelezen. Kies een back-up of begin met de standaardgroepen.";
+"Use Default Groups" = "Gebruik standaardgroepen";
+"Start with the default groups?" = "Beginnen met de standaardgroepen?";
+"Restore from %@?" = "Herstellen vanuit %@?";
+"The backup changed. Review it again before restoring." = "De back-up is gewijzigd. Controleer deze opnieuw voordat je de groepen herstelt.";
+"Latest backup: %@" = "Laatste back-up: %@";

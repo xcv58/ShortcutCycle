@@ -19,8 +19,7 @@ final class GroupEditViewTests: XCTestCase {
     }
 
     private final class ReorderState {
-        var draggingApp: AppItem?
-        var dragPreviewApps: [AppItem]?
+        var session: AppReorderSession?
     }
 
     private var userDefaults: UserDefaults!
@@ -343,7 +342,7 @@ final class GroupEditViewTests: XCTestCase {
         store.addApp(app3, to: groupId)
 
         let reorderState = ReorderState()
-        reorderState.draggingApp = app1
+        reorderState.session = AppReorderSession(app: app1, apps: store.groups[0].apps)
         let delegate = makeReorderDelegate(
             item: app3,
             reorderState: reorderState,
@@ -352,7 +351,7 @@ final class GroupEditViewTests: XCTestCase {
 
         delegate.updatePreviewOrder()
 
-        XCTAssertEqual(reorderState.dragPreviewApps, [app2, app3, app1])
+        XCTAssertEqual(reorderState.session?.previewApps, [app2, app3, app1])
     }
 
     func testAppReorderDelegateUsesExistingPreviewForSubsequentHover() throws {
@@ -366,8 +365,8 @@ final class GroupEditViewTests: XCTestCase {
         store.addApp(app3, to: groupId)
 
         let reorderState = ReorderState()
-        reorderState.draggingApp = app1
-        reorderState.dragPreviewApps = [app2, app3, app1]
+        reorderState.session = AppReorderSession(app: app1, apps: store.groups[0].apps)
+        reorderState.session?.previewApps = [app2, app3, app1]
         let delegate = makeReorderDelegate(
             item: app2,
             reorderState: reorderState,
@@ -376,7 +375,7 @@ final class GroupEditViewTests: XCTestCase {
 
         delegate.updatePreviewOrder()
 
-        XCTAssertEqual(reorderState.dragPreviewApps, [app1, app2, app3])
+        XCTAssertEqual(reorderState.session?.previewApps, [app1, app2, app3])
     }
 
     func testAppReorderDelegateCommitPersistsPreviewAndClearsDragState() throws {
@@ -388,8 +387,8 @@ final class GroupEditViewTests: XCTestCase {
         store.addApp(app2, to: groupId)
 
         let reorderState = ReorderState()
-        reorderState.draggingApp = app1
-        reorderState.dragPreviewApps = [app2, app1]
+        reorderState.session = AppReorderSession(app: app1, apps: store.groups[0].apps)
+        reorderState.session?.previewApps = [app2, app1]
         let delegate = makeReorderDelegate(
             item: app2,
             reorderState: reorderState,
@@ -400,8 +399,46 @@ final class GroupEditViewTests: XCTestCase {
 
         let updatedApps = try XCTUnwrap(store.groups.first(where: { $0.id == groupId })?.apps)
         XCTAssertEqual(updatedApps, [app2, app1])
-        XCTAssertNil(reorderState.draggingApp)
-        XCTAssertNil(reorderState.dragPreviewApps)
+        XCTAssertNil(reorderState.session)
+    }
+
+    func testAbandonedNativeDragCannotChangeTheNextReorder() throws {
+        let groupId = try XCTUnwrap(store.groups.first?.id)
+        let apps = ["A", "B", "C"].map { AppItem(bundleIdentifier: "test.\($0)", name: $0) }
+        store.replaceApps(in: groupId, with: apps)
+        let state = ReorderState()
+        let source = AppReorderDragSource.SourceView()
+        let nativeSession = NSDraggingSession()
+        source.onBegin = { state.session = AppReorderSession(app: apps[0], apps: apps) }
+        source.onEnd = { state.session = nil }
+        source.draggingSession(nativeSession, willBeginAt: .zero)
+        makeReorderDelegate(item: apps[1], reorderState: state, groupId: groupId).updatePreviewOrder()
+        XCTAssertEqual(state.session?.previewApps, [apps[1], apps[0], apps[2]])
+        source.draggingSession(nativeSession, endedAt: .zero, operation: [])
+        XCTAssertNil(state.session)
+        XCTAssertEqual(store.groups.first?.apps, apps)
+
+        source.onBegin = { state.session = AppReorderSession(app: apps[2], apps: apps) }
+        source.draggingSession(nativeSession, willBeginAt: .zero)
+        let destination = makeReorderDelegate(item: apps[0], reorderState: state, groupId: groupId)
+        destination.updatePreviewOrder()
+        destination.commitPreviewOrder()
+        source.draggingSession(nativeSession, endedAt: .zero, operation: .move)
+        XCTAssertEqual(store.groups.first?.apps, [apps[2], apps[0], apps[1]])
+    }
+
+    func testDropDoesNotOverwriteAnExternalChangeToGroupContents() throws {
+        let groupId = try XCTUnwrap(store.groups.first?.id)
+        let apps = ["A", "B", "C"].map { AppItem(bundleIdentifier: "test.\($0)", name: $0) }
+        store.replaceApps(in: groupId, with: apps)
+        let state = ReorderState()
+        state.session = AppReorderSession(app: apps[1], apps: apps)
+        let destination = makeReorderDelegate(item: apps[0], reorderState: state, groupId: groupId)
+        destination.updatePreviewOrder()
+        store.removeApp(apps[2], from: groupId)
+        destination.commitPreviewOrder()
+        XCTAssertEqual(store.groups.first?.apps, [apps[0], apps[1]])
+        XCTAssertNil(state.session)
     }
 
     func testAppGridItemRendersRegularAndPlaceholderStates() {
@@ -568,13 +605,9 @@ final class GroupEditViewTests: XCTestCase {
     ) -> AppReorderDelegate {
         AppReorderDelegate(
             item: item,
-            draggingApp: Binding(
-                get: { reorderState.draggingApp },
-                set: { reorderState.draggingApp = $0 }
-            ),
-            dragPreviewApps: Binding(
-                get: { reorderState.dragPreviewApps },
-                set: { reorderState.dragPreviewApps = $0 }
+            session: Binding(
+                get: { reorderState.session },
+                set: { reorderState.session = $0 }
             ),
             store: store,
             groupId: groupId

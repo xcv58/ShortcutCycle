@@ -38,11 +38,14 @@ struct BackupRetention {
     static func filesToDelete(
         from files: [TimedFile],
         now: Date = Date(),
-        maxCount: Int = defaultMaxCount
+        maxCount: Int = defaultMaxCount,
+        preserving newFile: URL? = nil
     ) -> [URL] {
         guard files.count > 1 else { return [] }
 
-        let sorted = files.sorted { $0.date > $1.date } // newest first
+        let sorted = files.sorted { lhs, rhs in
+            lhs.date == rhs.date ? lhs.url.lastPathComponent > rhs.url.lastPathComponent : lhs.date > rhs.date
+        }
         var keep = Set<URL>()
 
         // Always keep the newest file
@@ -51,7 +54,8 @@ struct BackupRetention {
         // Assign each file to a tier based on its age, then thin within each tier
         var remaining = Array(sorted.dropFirst())
 
-        var tierStart: TimeInterval = 0
+        // Include future-dated files in the recent tier after a backward clock correction.
+        var tierStart = -TimeInterval.infinity
         for tier in tiers {
             let tierFiles = remaining.filter { file in
                 let age = now.timeIntervalSince(file.date)
@@ -79,11 +83,13 @@ struct BackupRetention {
             if tierStart == .infinity { break }
         }
 
-        // Enforce absolute cap: if still over maxCount, drop the oldest keepers
+        // A clock rollback can make a just-written backup look older than the entire history.
+        if let written = files.first(where: { $0.url == newFile }) {
+            keep.insert(written.url)
+        }
         if keep.count > maxCount {
-            let keepSorted = sorted.filter { keep.contains($0.url) }
-            let toDrop = keepSorted.dropFirst(maxCount)
-            for file in toDrop {
+            let oldest = sorted.reversed().filter { keep.contains($0.url) && $0.url != newFile }
+            for file in oldest.prefix(keep.count - maxCount) {
                 keep.remove(file.url)
             }
         }

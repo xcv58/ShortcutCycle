@@ -194,3 +194,16 @@
 "Share your experience on the App Store." = "App Storeで使用感を共有してください。";
 "Write a Review..." = "レビューを書く...";
 "Opens the App Store review page." = "App Storeのレビューページを開きます。";
+
+/* Group editing and recovery */
+"Rename Group" = "グループ名を変更";
+"Name" = "名前";
+"Untitled Group" = "名称未設定のグループ";
+"Group Position" = "グループの順番";
+"Recover your groups" = "グループを復元";
+"Your saved groups could not be read. Choose a backup or start with the default groups." = "保存したグループを読み込めませんでした。バックアップを選択するか、デフォルトのグループで開始してください。";
+"Use Default Groups" = "デフォルトのグループを使用";
+"Start with the default groups?" = "デフォルトのグループで開始しますか？";
+"Restore from %@?" = "%@から復元しますか？";
+"The backup changed. Review it again before restoring." = "バックアップが変更されました。復元する前にもう一度確認してください。";
+"Latest backup: %@" = "最新のバックアップ：%@";

@@ -1,77 +1,74 @@
-import Foundation
-import ServiceManagement
+import AppKit
 import Combine
-#if canImport(ShortcutCycleCore)
-import ShortcutCycleCore
-#endif
+import ServiceManagement
+import SwiftUI
 
-/// Manages the Launch at Login setting using SMAppService
+/// Reflects the system login item and changes its registration only on user request.
 @MainActor
-class LaunchAtLoginManager: ObservableObject {
+final class LaunchAtLoginManager: ObservableObject {
     static let shared = LaunchAtLoginManager()
-    #if DEBUG
-    private static var screenshotOverrideEnabled: Bool?
-    #endif
-    
-    @Published var isEnabled: Bool {
-        didSet {
-            if isEnabled != oldValue {
-                #if DEBUG
-                if Self.screenshotOverrideEnabled == nil {
-                    updateLoginItem()
-                }
-                #else
-                updateLoginItem()
-                #endif
-            }
-        }
-    }
-    
-    private init() {
-        // Read current status from SMAppService
-        #if DEBUG
-        self.isEnabled = Self.screenshotOverrideEnabled ?? (SMAppService.mainApp.status == .enabled)
-        #else
-        self.isEnabled = SMAppService.mainApp.status == .enabled
-        #endif
-    }
+
+    @Published private(set) var isEnabled: Bool
+    private let readStatus: () -> Bool
+    private let writeStatus: (Bool) throws -> Void
+    private var activationObserver: AnyCancellable?
 
     #if DEBUG
-    static func setScreenshotOverride(isEnabled: Bool?) {
-        screenshotOverrideEnabled = isEnabled
-        if let isEnabled {
-            shared.isEnabled = isEnabled
-        } else {
-            shared.refreshStatus()
-        }
-    }
+    private var screenshotOverride: Bool?
     #endif
-    
-    private func updateLoginItem() {
-        do {
-            if isEnabled {
+
+    init(
+        readStatus: @escaping () -> Bool = { SMAppService.mainApp.status == .enabled },
+        writeStatus: @escaping (Bool) throws -> Void = { enabled in
+            if enabled {
                 try SMAppService.mainApp.register()
             } else {
                 try SMAppService.mainApp.unregister()
             }
-        } catch {
-            print("Failed to update login item: \(error)")
-            // Revert on failure
-            Task { @MainActor in
-                self.isEnabled = SMAppService.mainApp.status == .enabled
+        },
+        notificationCenter: NotificationCenter = .default
+    ) {
+        self.readStatus = readStatus
+        self.writeStatus = writeStatus
+        self.isEnabled = readStatus()
+        activationObserver = notificationCenter.publisher(for: NSApplication.didBecomeActiveNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.refreshStatus() }
+    }
+
+    var enabledBinding: Binding<Bool> {
+        Binding(get: { self.isEnabled }, set: { self.setEnabled($0) })
+    }
+
+    func setEnabled(_ enabled: Bool) {
+        #if DEBUG
+        guard screenshotOverride == nil else { return }
+        #endif
+        if readStatus() != enabled {
+            do {
+                try writeStatus(enabled)
+            } catch {
+                print("Failed to update login item: \(error)")
             }
         }
+        refreshStatus()
     }
-    
-    /// Refresh the current status from SMAppService
+
     func refreshStatus() {
         #if DEBUG
-        if let override = Self.screenshotOverrideEnabled {
-            self.isEnabled = override
-            return
-        }
+        let current = screenshotOverride ?? readStatus()
+        #else
+        let current = readStatus()
         #endif
-
-        self.isEnabled = SMAppService.mainApp.status == .enabled
+        if isEnabled != current {
+            isEnabled = current
+        }
     }
+
+    #if DEBUG
+    static func setScreenshotOverride(isEnabled: Bool?) {
+        shared.screenshotOverride = isEnabled
+        shared.refreshStatus()
+    }
+    #endif
 }

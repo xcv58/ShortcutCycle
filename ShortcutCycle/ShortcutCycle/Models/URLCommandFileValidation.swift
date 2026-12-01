@@ -115,9 +115,8 @@ public enum URLCommandFileValidation {
         }
     }
 
-    private static func sortedBackupFiles(in directory: URL) -> [URL] {
-        let fm = FileManager.default
-        guard let files = try? fm.contentsOfDirectory(
+    public static func sortedBackupFiles(in directory: URL, fileManager: FileManager = .default) -> [URL] {
+        guard let files = try? fileManager.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: [.creationDateKey],
             options: [.skipsHiddenFiles]
@@ -125,13 +124,15 @@ public enum URLCommandFileValidation {
             return []
         }
 
-        return files
-            .filter { $0.lastPathComponent.hasPrefix("backup ") && $0.pathExtension == "json" }
-            .sorted { lhs, rhs in
-                let leftDate = creationDate(for: lhs)
-                let rightDate = creationDate(for: rhs)
-                return leftDate > rightDate
+        let backups = files.filter { $0.lastPathComponent.hasPrefix("backup ") && $0.pathExtension == "json" }
+        let dated: [(url: URL, date: Date)] = backups.map { ($0, creationDate(for: $0)) }
+        let sorted = dated.sorted { lhs, rhs in
+            if lhs.date == rhs.date {
+                return lhs.url.lastPathComponent > rhs.url.lastPathComponent
             }
+            return lhs.date > rhs.date
+        }
+        return sorted.map { $0.url }
     }
 
     static func creationDate(for url: URL) -> Date {
