@@ -49,7 +49,7 @@ struct AppSwitcherHUDView: View {
     let apps: [HUDAppItem]
     let activeAppId: String
     let shortcutString: String?
-    var onSelect: ((String) -> Void)? = nil
+    var onSelect: (@MainActor @Sendable (String) -> Void)? = nil
     
     @AppStorage("showShortcutInHUD") private var showShortcutInHUD = true
     @AppStorage("appTheme") private var appTheme: AppTheme = .system
@@ -59,7 +59,7 @@ struct AppSwitcherHUDView: View {
             apps: apps,
             activeAppId: activeAppId,
             shortcutString: showShortcutInHUD ? shortcutString : nil,
-            onSelect: onSelect
+            onSelect: { [onSelect] id in onSelect?(id) }
         )
         .padding(40)
         .preferredColorScheme(appTheme.colorScheme)
@@ -69,11 +69,16 @@ struct AppSwitcherHUDView: View {
 
 /// Presentation shared by the floating switcher and the settings preview.
 /// Window appearance, preferences, and input handling stay with their callers.
+enum HUDLayout {
+    static let columns = 5
+    static func usesGrid(for itemCount: Int) -> Bool { itemCount > columns }
+}
+
 struct HUDContentView: View {
     let apps: [HUDAppItem]
     let activeAppId: String
     let shortcutString: String?
-    var onSelect: ((String) -> Void)? = nil
+    var onSelect: (@MainActor @Sendable (String) -> Void)? = nil
 
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -81,7 +86,7 @@ struct HUDContentView: View {
     var body: some View {
         VStack(spacing: 20) {
             Group {
-                if apps.count > 5 {
+                if HUDLayout.usesGrid(for: apps.count) {
                     gridLayout
                 } else {
                     horizontalListLayout
@@ -111,7 +116,7 @@ struct HUDContentView: View {
     private var gridLayout: some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(80), spacing: 30), count: 5), spacing: 30) {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(80), spacing: 30), count: HUDLayout.columns), spacing: 30) {
                     ForEach(apps) { app in
                         hudButton(for: app)
                     }
@@ -168,19 +173,16 @@ struct HUDContentView: View {
         })
     }
 
-    @ViewBuilder
     private func hudButton(for app: HUDAppItem) -> some View {
-        if let icon = app.icon {
-            HUDAppButton(
-                app: app,
-                icon: icon,
-                isActive: app.id == activeAppId,
-                onSelect: onSelect
-            )
-            .id(app.id)
-        }
+        HUDAppButton(
+            app: app,
+            icon: app.icon,
+            isActive: app.id == activeAppId,
+            onSelect: { [onSelect] id in onSelect?(id) }
+        )
+        .id(app.id)
     }
-    
+
     private func scrollToActive(proxy: ScrollViewProxy, animated: Bool, anchor: UnitPoint?) {
         if animated {
             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
@@ -194,9 +196,9 @@ struct HUDContentView: View {
 
 struct HUDAppButton: View {
     let app: HUDAppItem
-    let icon: NSImage
+    let icon: NSImage?
     let isActive: Bool
-    var onSelect: ((String) -> Void)?
+    var onSelect: (@MainActor @Sendable (String) -> Void)?
 
     @State private var isHovering = false
 
@@ -308,7 +310,7 @@ final class HUDAppKitHoverView: NSView {
 }
 
 struct HUDItemView: View {
-    let icon: NSImage
+    let icon: NSImage?
     let isActive: Bool
     let isRunning: Bool
     let isHovering: Bool
@@ -316,8 +318,13 @@ struct HUDItemView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
+    private var appImage: Image {
+        if let icon { return Image(nsImage: icon) }
+        return Image(systemName: "app")
+    }
+
     var body: some View {
-        Image(nsImage: icon)
+        appImage
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: size, height: size)

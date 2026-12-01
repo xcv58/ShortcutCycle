@@ -194,3 +194,22 @@
 "Share your experience on the App Store." = "Comparte tu experiencia en el App Store.";
 "Write a Review..." = "Escribir una reseña...";
 "Opens the App Store review page." = "Abre la página de reseñas en el App Store.";
+
+/* Group editing and recovery */
+"Rename Group" = "Cambiar el nombre del grupo";
+"Name" = "Nombre";
+"Untitled Group" = "Grupo sin título";
+"Group Position" = "Posición del grupo";
+"Recover your groups" = "Recuperar tus grupos";
+"Your saved groups could not be read. Choose a backup or start with the default groups." = "No se han podido leer los grupos guardados. Elige una copia de seguridad o empieza con los grupos predeterminados.";
+"Use Default Groups" = "Usar los grupos predeterminados";
+"Start with the default groups?" = "¿Empezar con los grupos predeterminados?";
+"Restore from %@?" = "¿Restaurar desde %@?";
+"The backup changed. Review it again before restoring." = "La copia de seguridad ha cambiado. Revísala de nuevo antes de restaurarla.";
+"Latest backup: %@" = "Última copia de seguridad: %@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "Se han asignado distintos atajos de teclado al mismo grupo.";
+"Failed to import settings from %@: %@" = "No se han podido importar los ajustes desde %@: %@";
+"Failed to restore backup from %@: %@" = "No se ha podido restaurar la copia de seguridad desde %@: %@";
+"URL Command Failed" = "Error al ejecutar el comando de URL";

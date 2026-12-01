@@ -195,3 +195,22 @@
 "Share your experience on the App Store." = "在 App Store 分享您的使用体验。";
 "Write a Review..." = "撰写评价...";
 "Opens the App Store review page." = "打开 App Store 评价页面。";
+
+/* Group editing and recovery */
+"Rename Group" = "重命名群组";
+"Name" = "名称";
+"Untitled Group" = "未命名群组";
+"Group Position" = "群组位置";
+"Recover your groups" = "恢复群组";
+"Your saved groups could not be read. Choose a backup or start with the default groups." = "无法读取已保存的群组。请选择备份，或使用默认群组重新开始。";
+"Use Default Groups" = "使用默认群组";
+"Start with the default groups?" = "使用默认群组重新开始？";
+"Restore from %@?" = "从“%@”恢复？";
+"The backup changed. Review it again before restoring." = "备份已更改。请在恢复前重新查看。";
+"Latest backup: %@" = "最近的备份：%@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "同一群组被分配了不同的快捷键。";
+"Failed to import settings from %@: %@" = "无法从“%@”导入设置：%@";
+"Failed to restore backup from %@: %@" = "无法从“%@”恢复备份：%@";
+"URL Command Failed" = "URL 命令执行失败";

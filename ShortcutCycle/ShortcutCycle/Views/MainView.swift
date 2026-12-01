@@ -14,11 +14,17 @@ struct MainView: View {
     @EnvironmentObject var localeObserver: LocaleObserver
     @State private var selectedTab = URLSettingsTab.groups.rawValue
     @State private var showDeleteConfirmation = false
+    @State private var showRecoveryBackups = false
+    @State private var confirmDefaultGroups = false
+    @State private var latestRecoveryBackup: BackupFile?
+    @State private var recoveryError: String?
     @AppStorage(WelcomeExperiencePolicy.hasDismissedWelcomeKey) private var hasDismissedWelcome = false
 
     var body: some View {
         VStack(spacing: 0) {
-            if WelcomeExperiencePolicy.shouldShowBanner(hasDismissedWelcome: hasDismissedWelcome) {
+            if store.needsGroupRecovery {
+                recoveryOptions
+            } else if WelcomeExperiencePolicy.shouldShowBanner(hasDismissedWelcome: hasDismissedWelcome) {
                 WelcomeBannerView(selectedLanguage: selectedLanguage) {
                     hasDismissedWelcome = true
                 }
@@ -27,6 +33,7 @@ struct MainView: View {
 
             TabView(selection: $selectedTab) {
                 GroupSettingsView()
+                    .disabled(store.needsGroupRecovery)
                     .tabItem {
                         Label("Groups".localized(language: selectedLanguage), systemImage: "square.grid.2x2")
                     }
@@ -77,6 +84,49 @@ struct MainView: View {
         .frame(minWidth: 720, minHeight: 460)
         .environment(\.locale, LanguageManager.shared.locale)
         .id("\(selectedLanguage)-\(localeObserver.id)") // Force full redraw when language or system locale changes
+    }
+
+    private var recoveryOptions: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Recover your groups".localized(language: selectedLanguage), systemImage: "exclamationmark.triangle")
+                .font(.headline)
+            Text("Your saved groups could not be read. Choose a backup or start with the default groups.".localized(language: selectedLanguage))
+            if let latestRecoveryBackup {
+                Text(String(format: "Latest backup: %@".localized(language: selectedLanguage),
+                            latestRecoveryBackup.displayName))
+                    .foregroundStyle(.secondary)
+            }
+            HStack {
+                Button("View Backups...".localized(language: selectedLanguage)) { showRecoveryBackups = true }
+                Button("Use Default Groups".localized(language: selectedLanguage)) { confirmDefaultGroups = true }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .task(id: showRecoveryBackups) {
+            guard !showRecoveryBackups else { return }
+            let reader = BackupBrowserReader()
+            let files = await reader.list(in: store.backupDirectory)
+            let latest = await reader.latestRestorable(in: files)
+            if !Task.isCancelled { latestRecoveryBackup = latest }
+        }
+        .sheet(isPresented: $showRecoveryBackups) {
+            BackupBrowserView(initialSelection: latestRecoveryBackup?.url).environmentObject(store)
+        }
+        .confirmationDialog("Start with the default groups?".localized(language: selectedLanguage), isPresented: $confirmDefaultGroups) {
+            Button("Use Default Groups".localized(language: selectedLanguage), role: .destructive) {
+                do { try store.recoverWithDefaultGroups() }
+                catch { recoveryError = error.localizedDescription }
+            }
+            Button("Cancel".localized(language: selectedLanguage), role: .cancel) {}
+        }
+        .alert("Import Failed".localized(language: selectedLanguage), isPresented: Binding(
+            get: { recoveryError != nil }, set: { if !$0 { recoveryError = nil } }
+        )) {
+            Button("OK".localized(language: selectedLanguage)) {}
+        } message: {
+            Text(recoveryError ?? "")
+        }
     }
 }
 

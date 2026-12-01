@@ -115,6 +115,8 @@ struct AppGridItemView: View {
     let onMoveEarlier: () -> Void
     let onMoveLater: () -> Void
     let onIconResolved: (() -> Void)?
+    let onDragBegan: (() -> Void)?
+    let onDragEnded: (() -> Void)?
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("selectedLanguage") private var selectedLanguage = "system"
     @State private var isHovered = false
@@ -127,7 +129,9 @@ struct AppGridItemView: View {
         onDelete: @escaping () -> Void,
         onMoveEarlier: @escaping () -> Void = {},
         onMoveLater: @escaping () -> Void = {},
-        onIconResolved: (() -> Void)? = nil
+        onIconResolved: (() -> Void)? = nil,
+        onDragBegan: (() -> Void)? = nil,
+        onDragEnded: (() -> Void)? = nil
     ) {
         self.app = app
         self.isPlaceholder = isPlaceholder
@@ -137,31 +141,43 @@ struct AppGridItemView: View {
         self.onMoveEarlier = onMoveEarlier
         self.onMoveLater = onMoveLater
         self.onIconResolved = onIconResolved
+        self.onDragBegan = onDragBegan
+        self.onDragEnded = onDragEnded
     }
     
     var body: some View {
         VStack(spacing: 8) {
-            ZStack(alignment: .topTrailing) {
-                AppIconThumbnailView(app: app, size: 56, fallbackFontSize: 42, onIconResolved: onIconResolved)
-
-                if isHovered && !isPlaceholder {
-                    Button(action: onDelete) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 16))
-                            .foregroundColor(.white)
-                            .background(Circle().fill(Color.red))
-                    }
-                    .buttonStyle(.plain)
-                    .offset(x: 6, y: -6)
-                    .accessibilityLabel(removeActionLabel)
-                }
-            }
+            AppIconThumbnailView(app: app, size: 56, fallbackFontSize: 42, onIconResolved: onIconResolved)
 
             Text(app.name)
                 .font(.caption)
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
                 .frame(width: 88)
+        }
+        .overlay {
+            if let onDragBegan, let onDragEnded {
+                AppReorderDragSource(app: app, onBegin: onDragBegan, onEnd: onDragEnded)
+                    .accessibilityHidden(true)
+            }
+        }
+        .overlay(alignment: .top) {
+            if isHovered && !isPlaceholder {
+                Color.clear
+                    .frame(width: 56, height: 56)
+                    .allowsHitTesting(false)
+                    .overlay(alignment: .topTrailing) {
+                        Button(action: onDelete) {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 16))
+                                .foregroundColor(.white)
+                                .background(Circle().fill(Color.red))
+                        }
+                        .buttonStyle(.plain)
+                        .offset(x: 6, y: -6)
+                        .accessibilityLabel(removeActionLabel)
+                    }
+            }
         }
         .opacity(isPlaceholder ? 0.12 : 1)
         .padding(10)
@@ -238,6 +254,76 @@ struct AppGridItemView: View {
             format: "Remove %@ from group".localized(language: selectedLanguage),
             app.name
         )
+    }
+}
+
+/// AppKit reports the end of every source drag, including Escape and drops outside the grid.
+struct AppReorderDragSource: NSViewRepresentable {
+    let app: AppItem
+    let onBegin: () -> Void
+    let onEnd: () -> Void
+
+    func makeNSView(context: Context) -> SourceView {
+        SourceView()
+    }
+
+    func updateNSView(_ view: SourceView, context: Context) {
+        view.app = app
+        view.onBegin = onBegin
+        view.onEnd = onEnd
+    }
+
+    final class SourceView: NSView, NSDraggingSource {
+        var app: AppItem?
+        var onBegin: (() -> Void)?
+        var onEnd: (() -> Void)?
+        private var mouseDownPoint: NSPoint?
+        private var finishDrag: (() -> Void)?
+
+        override var mouseDownCanMoveWindow: Bool { false }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            // Let the enclosing SwiftUI context menu receive secondary clicks.
+            if let event = NSApp?.currentEvent,
+               event.type == .rightMouseDown || event.modifierFlags.contains(.control) {
+                return nil
+            }
+            return super.hitTest(point)
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            mouseDownPoint = event.locationInWindow
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            mouseDownPoint = nil
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            guard let start = mouseDownPoint, let app,
+                  hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) >= 3
+            else { return }
+            mouseDownPoint = nil
+            let item = NSDraggingItem(pasteboardWriter: app.id.uuidString as NSString)
+            let image = IconCache.shared.cachedIcon(for: app) ?? NSImage(named: NSImage.applicationIconName)
+            let point = convert(start, from: nil)
+            item.setDraggingFrame(NSRect(x: point.x - 28, y: point.y - 28, width: 56, height: 56), contents: image)
+            beginDraggingSession(with: [item], event: event, source: self)
+        }
+
+        func draggingSession(_ session: NSDraggingSession, willBeginAt screenPoint: NSPoint) {
+            finishDrag = onEnd
+            onBegin?()
+        }
+
+        func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+            context == .withinApplication ? .move : []
+        }
+
+        func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+            finishDrag?()
+            finishDrag = nil
+        }
     }
 }
 

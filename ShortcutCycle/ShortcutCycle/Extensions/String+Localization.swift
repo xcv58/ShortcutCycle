@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(ShortcutCycleCore)
+import ShortcutCycleCore
+#endif
 
 private final class LocalizationResolver: NSObject {
     static let shared = LocalizationResolver()
@@ -129,5 +132,14 @@ private final class LocalizationResolver: NSObject {
 extension String {
     func localized(language: String) -> String {
         LocalizationResolver.shared.localizedString(for: self, language: language)
+    }
+}
+
+extension SettingsExportError {
+    static func message(for error: Error, language: String) -> String {
+        if let exportError = error as? Self, case .conflictingShortcutAssignments = exportError {
+            return "Conflicting shortcut assignments for the same group.".localized(language: language)
+        }
+        return error.localizedDescription
     }
 }

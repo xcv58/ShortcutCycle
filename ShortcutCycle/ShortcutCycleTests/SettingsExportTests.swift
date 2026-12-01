@@ -7,7 +7,7 @@ import KeyboardShortcuts
 #endif
 
 @MainActor
-final class SettingsExportTests: XCTestCase {
+final class SettingsExportTests: IsolatedShortcutDefaultsTestCase {
 
     // MARK: - Round-trip
 
@@ -583,6 +583,113 @@ final class SettingsExportTests: XCTestCase {
             KeyboardShortcuts.getShortcut(for: group.shortcutName),
             shortcuts[group.id.uuidString]?.shortcut
         )
+    }
+
+    func testImportIsolationPreservesHostShortcutPreferenceAndActiveBinding() throws {
+        // The outer suite acts as a disposable host domain for this test.
+        let hostName = KeyboardShortcuts.Name("test-host-\(UUID().uuidString)")
+        let chord = KeyboardShortcuts.Shortcut(.f18)
+        KeyboardShortcuts.isEnabled = true
+        KeyboardShortcuts.setShortcut(chord, for: hostName)
+        defer { KeyboardShortcuts.setShortcut(nil, for: hostName) }
+        XCTAssertTrue(KeyboardShortcuts.isEnabled(for: hostName))
+
+        let restoreHost = try isolateShortcutDefaults()
+        do {
+            defer { restoreHost() }
+            XCTAssertNil(KeyboardShortcuts.getShortcut(for: hostName))
+            let group = AppGroup(name: "Isolated import")
+            let export = SettingsExport(groups: [group], shortcuts: [group.id.uuidString: ShortcutData(chord)])
+            XCTAssertNil(export.applyShortcuts { _, _ in nil })
+            XCTAssertEqual(KeyboardShortcuts.getShortcut(for: group.shortcutName), chord)
+        }
+        XCTAssertEqual(KeyboardShortcuts.getShortcut(for: hostName), chord)
+        XCTAssertTrue(KeyboardShortcuts.isEnabled(for: hostName))
+    }
+
+    func testImportAppliesLowercaseShortcutAndCoalescesIdenticalCaseAliases() throws {
+        let group = AppGroup(id: try XCTUnwrap(UUID(uuidString: "AAAAAAAA-1111-4222-8333-444444444444")), name: "Imported")
+        let absent = try XCTUnwrap(UUID(uuidString: "BBBBBBBB-1111-4222-8333-444444444444"))
+        let suite = "ShortcutAliasImport-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(Data("[]".utf8), forKey: "ShortcutCycle.Groups")
+        let store = GroupStore(userDefaults: defaults, autoBackupEnabled: false)
+        let desired = KeyboardShortcuts.Shortcut(.b, modifiers: [.command])
+        let previous = KeyboardShortcuts.Shortcut(.a, modifiers: [.command])
+        let assignment = ShortcutData(desired)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            KeyboardShortcuts.setShortcut(nil, for: group.shortcutName)
+        }
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        for includeSameAlias in [false, true] {
+            var entries = [
+                group.id.uuidString.lowercased(): assignment,
+                absent.uuidString.lowercased(): assignment,
+                absent.uuidString: ShortcutData(previous),
+                "not-a-uuid": ShortcutData(previous)
+            ]
+            if includeSameAlias { entries[group.id.uuidString] = assignment }
+            KeyboardShortcuts.setShortcut(previous, for: group.shortcutName)
+            let payload = SettingsExport(groups: [group], shortcuts: entries)
+            let data = try encoder.encode(payload)
+            var validated: [KeyboardShortcuts.Shortcut] = []
+            let result = try store.importData(data) { shortcut, _ in
+                validated.append(shortcut)
+                return nil
+            }
+            XCTAssertEqual(result, .applied)
+            XCTAssertEqual(validated, [desired])
+            XCTAssertEqual(KeyboardShortcuts.getShortcut(for: group.shortcutName), desired)
+            let exported = try SettingsExport.validate(data: store.exportData()).get()
+            XCTAssertEqual(exported.shortcuts, [group.id.uuidString: assignment])
+        }
+    }
+
+    func testConflictingCaseAliasesRejectValidationAndPreserveCurrentImportState() throws {
+        let suite = "ShortcutAliasRejection-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(Data("[]".utf8), forKey: "ShortcutCycle.Groups")
+        let store = GroupStore(userDefaults: defaults, autoBackupEnabled: false)
+        let original = store.addGroup(name: "Keep this group")
+        let incoming = AppGroup(id: try XCTUnwrap(UUID(uuidString: "CCCCCCCC-1111-4222-8333-444444444444")), name: "Incoming")
+        let current = KeyboardShortcuts.Shortcut(.c, modifiers: [.command])
+        KeyboardShortcuts.setShortcut(current, for: original.shortcutName)
+        let settingKeys = ["showHUD", "showShortcutInHUD", "selectedLanguage", "appTheme", "AppleLanguages"]
+        let previousSettings = settingKeys.map { ($0, UserDefaults.standard.object(forKey: $0)) }
+        defer {
+            for (key, value) in previousSettings { UserDefaults.standard.set(value, forKey: key) }
+            KeyboardShortcuts.setShortcut(nil, for: original.shortcutName)
+            KeyboardShortcuts.setShortcut(nil, for: incoming.shortcutName)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let previousHUD = AppSettings.current().showHUD
+        let before = try XCTUnwrap(defaults.data(forKey: "ShortcutCycle.Groups"))
+        let payload = SettingsExport(
+            groups: [incoming],
+            settings: AppSettings(showHUD: !previousHUD, showShortcutInHUD: false),
+            shortcuts: [
+                incoming.id.uuidString.lowercased(): ShortcutData(.init(.a, modifiers: [.command])),
+                incoming.id.uuidString: ShortcutData(.init(.b, modifiers: [.command]))
+            ]
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode(payload)
+        XCTAssertEqual(SettingsExportError.conflictingShortcutAssignments.errorDescription, "Conflicting shortcut assignments for the same group.")
+        guard case .failure(.conflictingShortcutAssignments) = SettingsExport.validate(data: data) else {
+            return XCTFail("Conflicting UUID aliases must fail validation before preview")
+        }
+        XCTAssertThrowsError(try store.importData(data) { _, _ in nil })
+        XCTAssertEqual(store.applyImport(payload) { _, _ in nil }, .rejected(.invalidShortcut))
+        XCTAssertEqual(store.groups, [original])
+        XCTAssertEqual(store.selectedGroupId, original.id)
+        XCTAssertEqual(defaults.data(forKey: "ShortcutCycle.Groups"), before)
+        XCTAssertEqual(AppSettings.current().showHUD, previousHUD)
+        XCTAssertEqual(KeyboardShortcuts.getShortcut(for: original.shortcutName), current)
+        XCTAssertNil(KeyboardShortcuts.getShortcut(for: incoming.shortcutName))
     }
 
     func testApplyShortcutsIgnoresUnmatchedKeys() {

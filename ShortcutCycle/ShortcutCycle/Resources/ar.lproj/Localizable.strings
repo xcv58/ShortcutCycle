@@ -195,3 +195,22 @@
 "Share your experience on the App Store." = "شارك تجربتك في App Store.";
 "Write a Review..." = "كتابة تقييم...";
 "Opens the App Store review page." = "يفتح صفحة التقييمات في App Store.";
+
+/* Group editing and recovery */
+"Rename Group" = "إعادة تسمية المجموعة";
+"Name" = "الاسم";
+"Untitled Group" = "مجموعة بلا عنوان";
+"Group Position" = "ترتيب المجموعة";
+"Recover your groups" = "استعادة مجموعاتك";
+"Your saved groups could not be read. Choose a backup or start with the default groups." = "تعذرت قراءة مجموعاتك المحفوظة. اختر نسخة احتياطية أو ابدأ بالمجموعات الافتراضية.";
+"Use Default Groups" = "استخدام المجموعات الافتراضية";
+"Start with the default groups?" = "هل تريد البدء بالمجموعات الافتراضية؟";
+"Restore from %@?" = "هل تريد الاستعادة من %@؟";
+"The backup changed. Review it again before restoring." = "تغيّرت النسخة الاحتياطية. راجعها مرة أخرى قبل استعادتها.";
+"Latest backup: %@" = "آخر نسخة احتياطية: %@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "تم تعيين اختصارات مختلفة للمجموعة نفسها.";
+"Failed to import settings from %@: %@" = "تعذر استيراد الإعدادات من %@: %@";
+"Failed to restore backup from %@: %@" = "تعذرت استعادة النسخة الاحتياطية من %@: %@";
+"URL Command Failed" = "تعذر تنفيذ أمر URL";

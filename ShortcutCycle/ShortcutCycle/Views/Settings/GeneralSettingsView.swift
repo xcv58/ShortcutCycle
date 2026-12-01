@@ -96,6 +96,7 @@ struct GeneralSettingsView: View {
                 .environmentObject(store)
         }
         .onAppear {
+            launchAtLogin.refreshStatus()
             if ShortcutCycleURLNavigationState.consumePendingBackupBrowser() {
                 showBackupBrowser = true
             }
@@ -109,6 +110,14 @@ struct GeneralSettingsView: View {
         } message: {
             Text("Your settings have been imported from clipboard.".localized(language: selectedLanguage))
         }
+    }
+
+    private func backingUp<Value: Equatable>(_ binding: Binding<Value>) -> Binding<Value> {
+        Binding(get: { binding.wrappedValue }, set: { newValue in
+            guard binding.wrappedValue != newValue else { return }
+            binding.wrappedValue = newValue
+            store.configurationDidChange()
+        })
     }
 
     private var content: some View {
@@ -165,12 +174,12 @@ struct GeneralSettingsView: View {
                 if isScreenshotMode {
                     screenshotToggleRow("Show HUD when switching".localized(language: selectedLanguage), isOn: showHUD)
                 } else {
-                    Toggle("Show HUD when switching".localized(language: selectedLanguage), isOn: $showHUD)
+                    Toggle("Show HUD when switching".localized(language: selectedLanguage), isOn: backingUp($showHUD))
                         .toggleStyle(SwitchToggleStyle(tint: Color(nsColor: .controlAccentColor)))
                         .tint(.accentColor)
                 }
                 #else
-                Toggle("Show HUD when switching".localized(language: selectedLanguage), isOn: $showHUD)
+                Toggle("Show HUD when switching".localized(language: selectedLanguage), isOn: backingUp($showHUD))
                     .toggleStyle(SwitchToggleStyle(tint: Color(nsColor: .controlAccentColor)))
                     .tint(.accentColor)
                 #endif
@@ -181,13 +190,13 @@ struct GeneralSettingsView: View {
                         screenshotToggleRow("Show shortcut in HUD".localized(language: selectedLanguage), isOn: showShortcutInHUD)
                             .padding(.leading)
                     } else {
-                        Toggle("Show shortcut in HUD".localized(language: selectedLanguage), isOn: $showShortcutInHUD)
+                        Toggle("Show shortcut in HUD".localized(language: selectedLanguage), isOn: backingUp($showShortcutInHUD))
                             .toggleStyle(SwitchToggleStyle(tint: Color(nsColor: .controlAccentColor)))
                             .tint(.accentColor)
                             .padding(.leading)
                     }
                     #else
-                    Toggle("Show shortcut in HUD".localized(language: selectedLanguage), isOn: $showShortcutInHUD)
+                    Toggle("Show shortcut in HUD".localized(language: selectedLanguage), isOn: backingUp($showShortcutInHUD))
                         .toggleStyle(SwitchToggleStyle(tint: Color(nsColor: .controlAccentColor)))
                         .tint(.accentColor)
                         .padding(.leading)
@@ -229,17 +238,17 @@ struct GeneralSettingsView: View {
                 if isScreenshotMode {
                     screenshotToggleRow("Open at Login".localized(language: selectedLanguage), isOn: launchAtLogin.isEnabled)
                 } else {
-                    Toggle("Open at Login".localized(language: selectedLanguage), isOn: $launchAtLogin.isEnabled)
+                    Toggle("Open at Login".localized(language: selectedLanguage), isOn: launchAtLogin.enabledBinding)
                         .toggleStyle(SwitchToggleStyle(tint: Color(nsColor: .controlAccentColor)))
                         .tint(.accentColor)
                 }
                 #else
-                Toggle("Open at Login".localized(language: selectedLanguage), isOn: $launchAtLogin.isEnabled)
+                Toggle("Open at Login".localized(language: selectedLanguage), isOn: launchAtLogin.enabledBinding)
                     .toggleStyle(SwitchToggleStyle(tint: Color(nsColor: .controlAccentColor)))
                     .tint(.accentColor)
                 #endif
 
-                Picker("Appearance".localized(language: selectedLanguage), selection: $appTheme) {
+                Picker("Appearance".localized(language: selectedLanguage), selection: backingUp($appTheme)) {
                     ForEach(AppTheme.allCases) { theme in
                         Text(theme.displayName.localized(language: selectedLanguage)).tag(theme)
                     }
@@ -249,7 +258,9 @@ struct GeneralSettingsView: View {
                 Picker("Language".localized(language: selectedLanguage), selection: Binding(
                     get: { UserDefaults.standard.string(forKey: "selectedLanguage") ?? "system" },
                     set: { newValue in
-                        UserDefaults.standard.set(newValue, forKey: "selectedLanguage")
+                        guard selectedLanguage != newValue else { return }
+                        selectedLanguage = newValue
+                        store.configurationDidChange()
                         LanguageManager.shared.syncAppleLanguages(for: newValue)
                     }
                 )) {
@@ -485,12 +496,15 @@ struct GeneralSettingsView: View {
             case .rejected(let rejection):
                 errorMessage = rejection.message { $0.localized(language: selectedLanguage) }
                 showImportError = true
+            case .recoveryPreservationFailed(let reason):
+                errorMessage = reason
+                showImportError = true
             case .invalidVersion:
                 errorMessage = SettingsExportError.invalidVersion.localizedDescription
                 showImportError = true
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = SettingsExportError.message(for: error, language: selectedLanguage)
             showImportError = true
         }
 
@@ -535,7 +549,7 @@ struct GeneralSettingsView: View {
             )
             showClipboardImportConfirmation = true
         case .failure(let error):
-            clipboardErrorMessage = error.localizedDescription
+            clipboardErrorMessage = SettingsExportError.message(for: error, language: selectedLanguage)
             showClipboardError = true
         }
     }
@@ -566,6 +580,9 @@ struct GeneralSettingsView: View {
             showClipboardImportSuccess = true
         case .rejected(let rejection):
             clipboardErrorMessage = rejection.message { $0.localized(language: selectedLanguage) }
+            showClipboardError = true
+        case .recoveryPreservationFailed(let reason):
+            clipboardErrorMessage = reason
             showClipboardError = true
         case .invalidVersion:
             clipboardErrorMessage = SettingsExportError.invalidVersion.localizedDescription

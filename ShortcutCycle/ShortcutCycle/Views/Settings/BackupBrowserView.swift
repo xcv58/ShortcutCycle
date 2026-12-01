@@ -3,16 +3,99 @@ import SwiftUI
 import ShortcutCycleCore
 #endif
 
-/// A file entry representing a backup on disk
 struct BackupFile: Identifiable, Equatable {
-    let id: URL
     let url: URL
-    let date: Date
     let displayName: String
-    let isValid: Bool
+    var id: URL { url }
+}
 
-    static func == (lhs: BackupFile, rhs: BackupFile) -> Bool {
-        lhs.url == rhs.url
+/// Loads and validates files outside the UI actor. Only the selected pair
+/// stays decoded. Scrolling through a long history does not retain its contents.
+actor BackupBrowserReader {
+    struct Snapshot {
+        let url: URL
+        let data: Data
+        let export: SettingsExport
+    }
+
+    private struct Stamp: Equatable {
+        let modified: Date
+        let size: Int
+        let inode: UInt64
+
+        init?(url: URL) {
+            guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+                  let modified = attributes[.modificationDate] as? Date,
+                  let size = attributes[.size] as? Int,
+                  let inode = attributes[.systemFileNumber] as? UInt64 else { return nil }
+            self.modified = modified
+            self.size = size
+            self.inode = inode
+        }
+    }
+
+    private var rowValidity: [URL: (stamp: Stamp, valid: Bool)] = [:]
+    private var cache: [URL: (stamp: Stamp, snapshot: Snapshot?)] = [:]
+    private let readData: (URL) throws -> Data
+
+    init(readData: @escaping (URL) throws -> Data = { try Data(contentsOf: $0) }) {
+        self.readData = readData
+    }
+
+    func list(in directory: URL) -> [BackupFile] {
+        URLCommandFileValidation.sortedBackupFiles(in: directory).map { url in
+            let date = (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast
+            return BackupFile(url: url, displayName: date.formatted(date: .abbreviated, time: .standard))
+        }
+    }
+
+    func latestRestorable(in files: [BackupFile]) async -> BackupFile? {
+        for file in files {
+            guard !Task.isCancelled else { return nil }
+            guard let snapshot = snapshot(at: file.url, retain: false) else { continue }
+            let rejection = await MainActor.run {
+                snapshot.export.shortcutRejection(validatingWith: ShortcutReservationValidator.importRejection)
+            }
+            if rejection == nil { return file }
+        }
+        return nil
+    }
+
+    func pair(selected: URL, comparing: URL?) -> (Snapshot?, Snapshot?, BackupDiff?) {
+        cache = cache.filter { $0.key == selected || $0.key == comparing }
+        let after = snapshot(at: selected, retain: true)
+        let before = comparing.flatMap { snapshot(at: $0, retain: true) }
+        let diff = before.flatMap { b in after.map { BackupDiff.compute(before: b.export, after: $0.export) } }
+        return (after, before, diff)
+    }
+
+    func isValid(_ url: URL) -> Bool {
+        guard let stamp = Stamp(url: url) else { return false }
+        if let row = rowValidity[url], row.stamp == stamp { return row.valid }
+        return snapshot(at: url, retain: false) != nil
+    }
+
+    func stillMatches(_ reviewed: Snapshot) -> Bool {
+        // Re-read on confirmation so even a replacement with matching metadata
+        // cannot silently restore data different from the preview.
+        if (try? readData(reviewed.url)) == reviewed.data { return true }
+        cache[reviewed.url] = nil
+        rowValidity[reviewed.url] = nil
+        return false
+    }
+
+    private func snapshot(at url: URL, retain: Bool) -> Snapshot? {
+        guard !Task.isCancelled, let stamp = Stamp(url: url) else { return nil }
+        if let cached = cache[url], cached.stamp == stamp { return cached.snapshot }
+        let result: Snapshot?
+        if let data = try? readData(url), case .success(let export) = SettingsExport.validate(data: data) {
+            result = Snapshot(url: url, data: data, export: export)
+        } else {
+            result = nil
+        }
+        rowValidity[url] = (stamp, result != nil)
+        if retain { cache[url] = (stamp, result) }
+        return result
     }
 }
 
@@ -49,25 +132,47 @@ struct BackupBrowserView: View {
     @FocusState private var isSidebarFocused: Bool
 
     @State private var backupFiles: [BackupFile] = []
-    @State private var invalidSelection = false
-    @State private var selectedID: URL? = nil         // "After" (primary)
-    @State private var compareID: URL? = nil          // "Before" (comparison)
-    @State private var selectedExport: SettingsExport?
-    @State private var compareExport: SettingsExport?
+    @State private var selectedID: URL?
+    @State private var comparisonOverride: URL?
+    private let initialSelection: URL?
+    @State private var preview: BackupBrowserReader.Snapshot?
     @State private var diff: BackupDiff?
+    @State private var loadedSelection: Selection?
+    @State private var validity: [URL: Bool] = [:]
+    @State private var hasLoadedFirstPair = false
+    @State private var revision = 0
+    @State private var reader: BackupBrowserReader
     @State private var showRestoreConfirmation = false
+    @State private var restoreTarget: BackupBrowserReader.Snapshot?
+    @State private var fileError: String?
     @State private var showDeleteConfirmation = false
     @State private var showSharePicker = false
     @State private var shortcutRejection: ShortcutAssignmentRejection?
 
-    private static let displayDateFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateStyle = .medium
-        f.timeStyle = .short
-        return f
-    }()
+    init(reader: BackupBrowserReader = BackupBrowserReader(), initialSelection: URL? = nil) {
+        self.initialSelection = initialSelection
+        _reader = State(initialValue: reader)
+    }
 
-    // MARK: - Index helpers
+    private struct Selection: Equatable {
+        let selected: URL?
+        let comparing: URL?
+        let revision: Int
+    }
+
+    private var selection: Selection {
+        Selection(selected: selectedID, comparing: compareID, revision: revision)
+    }
+
+    private var compareID: URL? {
+        if let comparisonOverride { return comparisonOverride }
+        guard let index = selectedIndex, index + 1 < backupFiles.count else { return nil }
+        return backupFiles[index + 1].id
+    }
+
+    private var selectedExport: SettingsExport? {
+        loadedSelection == selection ? preview?.export : nil
+    }
 
     private var selectedIndex: Int? {
         guard let id = selectedID else { return nil }
@@ -116,24 +221,32 @@ struct BackupBrowserView: View {
         }
         .frame(minWidth: 650, minHeight: 450)
         .frame(idealWidth: 700, idealHeight: 500)
-        .onAppear {
-            loadBackupFiles()
+        .task {
             isSidebarFocused = true
-        }
-        .onChange(of: selectedID) { _, newID in
-            if let newID, let idx = backupFiles.firstIndex(where: { $0.id == newID }) {
-                updateSelectionState(at: idx)
-            } else {
-                selectedExport = nil
-                compareID = nil
-                diff = nil
+            let files = await reader.list(in: store.backupDirectory)
+            var preferred = files.first { $0.url == initialSelection }
+            if store.needsGroupRecovery {
+                // Recheck the advertised backup in case it was replaced while Settings was open.
+                let candidates = preferred.map { first in [first] + files.filter { $0.id != first.id } } ?? files
+                preferred = await reader.latestRestorable(in: candidates)
             }
+            guard !Task.isCancelled else { return }
+            backupFiles = files
+            selectedID = (preferred ?? files.first)?.id
         }
-        .alert("Restore Backup?".localized(language: selectedLanguage), isPresented: $showRestoreConfirmation) {
+        .task(id: selection) { await loadSelection(selection) }
+        .alert("Restore Backup?".localized(language: selectedLanguage), isPresented: $showRestoreConfirmation, presenting: restoreTarget) { target in
             Button("Cancel".localized(language: selectedLanguage), role: .cancel) {}
-            Button("Restore".localized(language: selectedLanguage), role: .destructive) { performRestore() }
-        } message: {
+            Button("Restore".localized(language: selectedLanguage), role: .destructive) {
+                Task { await performRestore(target) }
+            }
+        } message: { _ in
             Text("This will replace all current groups and settings with the selected backup. This action cannot be undone.".localized(language: selectedLanguage))
+        }
+        .alert("Import Failed".localized(language: selectedLanguage), isPresented: Binding(
+            get: { fileError != nil }, set: { if !$0 { fileError = nil } }
+        )) { Button("OK".localized(language: selectedLanguage)) {} } message: {
+            Text(fileError ?? "")
         }
         .alert("Delete Backup?".localized(language: selectedLanguage), isPresented: $showDeleteConfirmation) {
             Button("Cancel".localized(language: selectedLanguage), role: .cancel) {}
@@ -152,8 +265,6 @@ struct BackupBrowserView: View {
 
     // MARK: - Sidebar
 
-
-
     @ViewBuilder
     private func sidebarRow(for file: BackupFile) -> some View {
         HStack(spacing: 6) {
@@ -166,30 +277,31 @@ struct BackupBrowserView: View {
                 HStack(spacing: 4) {
                     Text(file.displayName)
                         .font(.callout.weight(file.id == selectedID ? .semibold : .regular))
-                    if !file.isValid {
+                    if validity[file.url] == false {
                         Text("(invalid)".localized(language: selectedLanguage))
                             .font(.caption2)
                             .foregroundColor(.red)
                     }
                 }
-                .opacity(file.isValid ? 1.0 : 0.5)
+                .opacity(validity[file.url] == false ? 0.5 : 1.0)
             }
             Spacer()
         }
         .contentShape(Rectangle())
         .highPriorityGesture(TapGesture().onEnded {
             isSidebarFocused = true
-            guard let idx = backupFiles.firstIndex(where: { $0.id == file.id }) else { return }
             if NSEvent.modifierFlags.contains(.option) {
-                setCompareBackup(at: idx)
+                if selectedID != file.id { comparisonOverride = file.id }
             } else {
-                if selectedID == file.id {
-                    updateSelectionState(at: idx)
-                } else {
-                    selectedID = file.id
-                }
+                select(file.id)
+                revision += 1
             }
         })
+        .task(id: hasLoadedFirstPair) {
+            guard hasLoadedFirstPair else { return }
+            let valid = await reader.isValid(file.url)
+            if !Task.isCancelled { validity[file.url] = valid }
+        }
         .tag(file.id)
         .listRowBackground(
             file.id == compareID ? Color.orange.opacity(0.15) : Color.clear
@@ -200,7 +312,7 @@ struct BackupBrowserView: View {
 
     private var sidebarView: some View {
         VStack(spacing: 0) {
-            List(selection: $selectedID) {
+            List(selection: Binding(get: { selectedID }, set: { select($0) })) {
                 ForEach(backupFiles) { file in
                     sidebarRow(for: file)
                 }
@@ -243,16 +355,18 @@ struct BackupBrowserView: View {
                     previewSection(export: export, file: file)
                 }
 
-                if let diff = diff, let cFile = compareFile() {
-                    diffSection(diff: diff, compareFile: cFile)
+                if selectedExport != nil, compareFile() != nil {
+                    diffSection(diff: diff)
                 }
 
-                if invalidSelection {
+                if loadedSelection == selection, selectedID != nil, preview == nil {
                     Text("This backup file is invalid or corrupted.".localized(language: selectedLanguage))
                         .foregroundColor(.secondary)
                         .italic()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if selectedExport == nil {
+                } else if selectedID != nil && loadedSelection != selection {
+                    ProgressView()
+                } else if selectedID == nil {
                     ContentUnavailableView("No Backup Selected".localized(language: selectedLanguage), systemImage: "doc.text", description: Text("Select a backup from the sidebar to preview its contents.".localized(language: selectedLanguage)))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -272,7 +386,14 @@ struct BackupBrowserView: View {
                     }
                     .background(SharePickerAnchor(url: file.url, isPresented: $showSharePicker))
 
-                    Button("Restore".localized(language: selectedLanguage)) { showRestoreConfirmation = true }
+                    Button("Restore".localized(language: selectedLanguage)) {
+                        if let rejection = preview?.export.shortcutRejection(validatingWith: ShortcutReservationValidator.importRejection) {
+                            shortcutRejection = rejection
+                        } else {
+                            restoreTarget = preview
+                            showRestoreConfirmation = true
+                        }
+                    }
                         .buttonStyle(.borderedProminent)
                 }
                 .padding()
@@ -311,7 +432,7 @@ struct BackupBrowserView: View {
         }
     }
 
-    private func diffSection(diff: BackupDiff, compareFile: BackupFile) -> some View {
+    private func diffSection(diff: BackupDiff?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Divider()
 
@@ -321,12 +442,10 @@ struct BackupBrowserView: View {
                 Picker("", selection: Binding<URL?>(
                     get: { compareID },
                     set: { newID in
-                        if let newID, let idx = backupFiles.firstIndex(where: { $0.id == newID }) {
-                            setCompareBackup(at: idx)
-                        }
+                        if newID != selectedID { comparisonOverride = newID }
                     }
                 )) {
-                    ForEach(backupFiles) { file in
+                    ForEach(backupFiles.filter { $0.id != selectedID }) { file in
                         Text(file.displayName).tag(Optional(file.id))
                     }
                 }
@@ -334,84 +453,94 @@ struct BackupBrowserView: View {
                 .frame(maxWidth: 200)
             }
 
-            if !diff.hasChanges {
-                Text("No changes".localized(language: selectedLanguage))
+            if let diff {
+                comparisonDetails(diff)
+            } else {
+                Text("This backup file is invalid or corrupted.".localized(language: selectedLanguage))
                     .foregroundColor(.secondary)
-                    .italic()
             }
+        }
+    }
 
-            // Group diffs
-            let changedGroups = diff.groupDiffs.filter { $0.status != .unchanged }
-            if !changedGroups.isEmpty {
-                Text("Groups".localized(language: selectedLanguage)).font(.caption.weight(.medium)).foregroundColor(.secondary)
-                ForEach(changedGroups) { gd in
-                    VStack(alignment: .leading, spacing: 2) {
+    @ViewBuilder
+    private func comparisonDetails(_ diff: BackupDiff) -> some View {
+        if !diff.hasChanges {
+            Text("No changes".localized(language: selectedLanguage))
+                .foregroundColor(.secondary)
+                .italic()
+        }
+
+        // Group diffs
+        let changedGroups = diff.groupDiffs.filter { $0.status != .unchanged }
+        if !changedGroups.isEmpty {
+            Text("Groups".localized(language: selectedLanguage)).font(.caption.weight(.medium)).foregroundColor(.secondary)
+            ForEach(changedGroups) { gd in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        statusIcon(gd.status)
+                        Text(gd.groupName)
+                            .fontWeight(.medium)
+                        Text("(\(statusLabel(gd.status)))")
+                            .foregroundColor(statusColor(gd.status))
+                            .font(.caption)
+                    }
+                    ForEach(gd.groupChanges) { gc in
+                        let oldValue = groupChangeDisplayValue(gc.oldValue, key: gc.key)
+                        let newValue = groupChangeDisplayValue(gc.newValue, key: gc.key)
                         HStack(spacing: 4) {
-                            statusIcon(gd.status)
-                            Text(gd.groupName)
+                            Text(gc.key.localized(language: selectedLanguage) + ":")
                                 .fontWeight(.medium)
-                            Text("(\(statusLabel(gd.status)))")
-                                .foregroundColor(statusColor(gd.status))
-                                .font(.caption)
+                            Text(oldValue)
+                                .foregroundColor(.red)
+                                .strikethrough()
+                            Text("→")
+                            Text(newValue)
+                                .foregroundColor(.green)
                         }
-                        ForEach(gd.groupChanges) { gc in
-                            let oldValue = groupChangeDisplayValue(gc.oldValue, key: gc.key)
-                            let newValue = groupChangeDisplayValue(gc.newValue, key: gc.key)
-                            HStack(spacing: 4) {
-                                Text(gc.key + ":")
-                                    .fontWeight(.medium)
-                                Text(oldValue)
+                        .font(.caption)
+                        .padding(.leading, 20)
+                    }
+                    let changedApps = gd.appChanges.filter { $0.status != .unchanged }
+                    ForEach(changedApps) { ac in
+                        HStack(spacing: 4) {
+                            statusIcon(ac.status)
+                            if ac.status == .modified,
+                               let oldAppName = ac.oldAppName,
+                               oldAppName != ac.appName {
+                                Text(oldAppName)
                                     .foregroundColor(.red)
                                     .strikethrough()
                                 Text("→")
-                                Text(newValue)
+                                Text(ac.appName)
                                     .foregroundColor(.green)
+                            } else {
+                                Text(ac.appName)
                             }
-                            .font(.caption)
-                            .padding(.leading, 20)
+                            Text("(\(statusLabel(ac.status)))")
+                                .foregroundColor(statusColor(ac.status))
+                                .font(.caption)
                         }
-                        let changedApps = gd.appChanges.filter { $0.status != .unchanged }
-                        ForEach(changedApps) { ac in
-                            HStack(spacing: 4) {
-                                statusIcon(ac.status)
-                                if ac.status == .modified,
-                                   let oldAppName = ac.oldAppName,
-                                   oldAppName != ac.appName {
-                                    Text(oldAppName)
-                                        .foregroundColor(.red)
-                                        .strikethrough()
-                                    Text("→")
-                                    Text(ac.appName)
-                                        .foregroundColor(.green)
-                                } else {
-                                    Text(ac.appName)
-                                }
-                                Text("(\(statusLabel(ac.status)))")
-                                    .foregroundColor(statusColor(ac.status))
-                                    .font(.caption)
-                            }
-                            .padding(.leading, 20)
-                        }
+                        .padding(.leading, 20)
                     }
                 }
             }
+        }
 
-            // Setting diffs
-            if !diff.settingChanges.isEmpty {
-                Text("Settings".localized(language: selectedLanguage)).font(.caption.weight(.medium)).foregroundColor(.secondary)
-                ForEach(diff.settingChanges) { sc in
-                    HStack(spacing: 4) {
-                        Text(sc.key + ":")
-                            .fontWeight(.medium)
-                        Text(sc.oldValue)
-                            .foregroundColor(.red)
-                            .strikethrough()
-                        Text("→")
-                        Text(sc.newValue)
-                            .foregroundColor(.green)
-                    }
-                    .font(.callout)
+        // Setting diffs
+        if !diff.settingChanges.isEmpty {
+            Text("Settings".localized(language: selectedLanguage)).font(.caption.weight(.medium)).foregroundColor(.secondary)
+            ForEach(diff.settingChanges) { sc in
+                HStack(spacing: 4) {
+                    Text(sc.key + ":")
+                        .fontWeight(.medium)
+                    Text(sc.oldValue)
+                        .foregroundColor(.red)
+                        .strikethrough()
+                    Text("→")
+                    Text(sc.newValue)
+                        .foregroundColor(.green)
                 }
+                .font(.callout)
             }
         }
     }
@@ -454,74 +583,21 @@ struct BackupBrowserView: View {
 
     // MARK: - Data Loading
 
-    private func loadBackupFiles() {
-        let dir = store.backupDirectory
-        let fm = FileManager.default
-        guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.creationDateKey]) else { return }
-
-        backupFiles = files
-            .filter { $0.lastPathComponent.hasPrefix("backup ") && $0.pathExtension == "json" }
-            .compactMap { url -> BackupFile? in
-                let date = (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast
-                let name = Self.displayDateFormatter.string(from: date)
-                let valid: Bool
-                if let data = try? Data(contentsOf: url) {
-                    switch SettingsExport.validate(data: data) {
-                    case .success: valid = true
-                    case .failure: valid = false
-                    }
-                } else {
-                    valid = false
-                }
-                return BackupFile(id: url, url: url, date: date, displayName: name, isValid: valid)
-            }
-            .sorted { $0.date > $1.date }
-
-        // Auto-select latest
-        if !backupFiles.isEmpty {
-            selectedID = backupFiles[0].id
-        }
+    private func select(_ url: URL?) {
+        comparisonOverride = nil
+        selectedID = url
     }
 
-    private func updateSelectionState(at index: Int) {
-        compareID = index + 1 < backupFiles.count ? backupFiles[index + 1].id : nil
-
-        // Load selected export
-        selectedExport = loadExport(at: index)
-        invalidSelection = selectedExport == nil && index < backupFiles.count
-
-        // Load compare export and compute diff
-        if let cIdx = compareIndex {
-            compareExport = loadExport(at: cIdx)
-            if let sel = selectedExport, let cmp = compareExport {
-                diff = BackupDiff.compute(before: cmp, after: sel)
-            } else {
-                diff = nil
-            }
-        } else {
-            compareExport = nil
-            diff = nil
-        }
-    }
-
-    private func setCompareBackup(at index: Int) {
-        guard index >= 0, index < backupFiles.count, backupFiles[index].id != selectedID else { return }
-        compareID = backupFiles[index].id
-        compareExport = loadExport(at: index)
-        if let sel = selectedExport, let cmp = compareExport {
-            diff = BackupDiff.compute(before: cmp, after: sel)
-        } else {
-            diff = nil
-        }
-    }
-
-    private func loadExport(at index: Int) -> SettingsExport? {
-        guard index >= 0, index < backupFiles.count else { return nil }
-        guard let data = try? Data(contentsOf: backupFiles[index].url) else { return nil }
-        switch SettingsExport.validate(data: data) {
-        case .success(let export): return export
-        case .failure: return nil
-        }
+    private func loadSelection(_ requested: Selection) async {
+        guard let selected = requested.selected else { return }
+        let (after, before, comparison) = await reader.pair(selected: selected, comparing: requested.comparing)
+        guard !Task.isCancelled, selection == requested else { return }
+        preview = after
+        diff = comparison
+        validity[selected] = after != nil
+        if let url = requested.comparing { validity[url] = before != nil }
+        loadedSelection = requested
+        hasLoadedFirstPair = true
     }
 
     // MARK: - Actions
@@ -530,8 +606,15 @@ struct BackupBrowserView: View {
         NSWorkspace.shared.open(store.backupDirectory)
     }
 
-    private func performRestore() {
-        guard let export = selectedExport else { return }
+    private func performRestore(_ target: BackupBrowserReader.Snapshot) async {
+        let matches = await reader.stillMatches(target)
+        guard selectedID == target.url else { return }
+        guard matches else {
+            revision += 1
+            fileError = "The backup changed. Review it again before restoring.".localized(language: selectedLanguage)
+            return
+        }
+        let export = target.export
         switch store.applyImport(
             export,
             validatingShortcutsWith: ShortcutReservationValidator.importRejection
@@ -541,25 +624,22 @@ struct BackupBrowserView: View {
         case .rejected(let rejection):
             shortcutRejection = rejection
         case .invalidVersion:
-            selectedExport = nil
-            invalidSelection = true
+            revision += 1
+        case .recoveryPreservationFailed(let reason):
+            fileError = reason
         }
     }
 
     private func performDelete() {
         guard let idx = selectedIndex else { return }
         let file = backupFiles[idx]
-        try? FileManager.default.removeItem(at: file.url)
-        backupFiles.remove(at: idx)
-        selectedID = nil
-        selectedExport = nil
-        compareID = nil
-        compareExport = nil
-        diff = nil
-
-        // Re-select if possible
-        if !backupFiles.isEmpty {
-            selectedID = backupFiles[min(idx, backupFiles.count - 1)].id
+        do {
+            try FileManager.default.removeItem(at: file.url)
+            backupFiles.remove(at: idx)
+            validity[file.url] = nil
+            select(backupFiles.isEmpty ? nil : backupFiles[min(idx, backupFiles.count - 1)].id)
+        } catch {
+            fileError = error.localizedDescription
         }
     }
 }

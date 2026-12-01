@@ -194,3 +194,22 @@
 "Share your experience on the App Store." = "Deneyiminizi App Store’da paylaşın.";
 "Write a Review..." = "Yorum Yaz...";
 "Opens the App Store review page." = "App Store yorum sayfasını açar.";
+
+/* Group editing and recovery */
+"Rename Group" = "Grubu yeniden adlandır";
+"Name" = "Ad";
+"Untitled Group" = "Adsız grup";
+"Group Position" = "Grup konumu";
+"Recover your groups" = "Gruplarınızı kurtarın";
+"Your saved groups could not be read. Choose a backup or start with the default groups." = "Kaydedilen gruplarınız okunamadı. Bir yedek seçin veya varsayılan gruplarla başlayın.";
+"Use Default Groups" = "Varsayılan grupları kullan";
+"Start with the default groups?" = "Varsayılan gruplarla başlansın mı?";
+"Restore from %@?" = "%@ yedeğinden geri yüklensin mi?";
+"The backup changed. Review it again before restoring." = "Yedek değişti. Geri yüklemeden önce tekrar gözden geçirin.";
+"Latest backup: %@" = "Son yedek: %@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "Aynı gruba farklı klavye kestirmeleri atanmış.";
+"Failed to import settings from %@: %@" = "%@ dosyasından ayarlar içe aktarılamadı: %@";
+"Failed to restore backup from %@: %@" = "%@ dosyasından yedek geri yüklenemedi: %@";
+"URL Command Failed" = "URL komutu başarısız oldu";

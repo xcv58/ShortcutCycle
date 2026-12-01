@@ -37,9 +37,7 @@ struct GroupEditView: View {
     private let runningAppCandidatesProvider: ([AppItem]) -> [AppItem]
 
     @AppStorage("selectedLanguage") private var selectedLanguage = "system"
-    @State private var groupName: String = ""
-    @State private var draggingApp: AppItem?
-    @State private var dragPreviewApps: [AppItem]?
+    @State private var dragSession: AppReorderSession?
     @FocusState private var isNameFocused: Bool
     @State private var areSecondarySectionsMounted = false
     @State private var quickAddCandidates: [AppItem] = []
@@ -78,6 +76,7 @@ struct GroupEditView: View {
         }
         .onDisappear {
             isNameFocused = false
+            endAppDrag()
         }
         .onChange(of: groupId) { _, _ in
             // End the previous group's editing session before loading a new name.
@@ -85,7 +84,7 @@ struct GroupEditView: View {
             loadGroupData()
         }
         .onChange(of: (group?.apps.map(\.bundleIdentifier).sorted()) ?? []) { _, _ in
-            dragPreviewApps = nil
+            endAppDrag()
             if areSecondarySectionsMounted {
                 scheduleQuickAddCandidatesRefresh()
             }
@@ -143,17 +142,19 @@ struct GroupEditView: View {
             Text("Group Name".localized(language: selectedLanguage))
                 .font(.headline)
 
-            TextField("Untitled Group", text: $groupName)
+            TextField("Untitled Group".localized(language: selectedLanguage), text: Binding(
+                get: { store.groups.first(where: { $0.id == group.id })?.name ?? "" },
+                set: { newName in
+                    guard isNameFocused,
+                          let current = store.groups.first(where: { $0.id == group.id }),
+                          current.name != newName else { return }
+                    store.renameGroup(current, newName: newName)
+                }
+            ))
                 .focused($isNameFocused)
                 .font(.title2)
                 .fontWeight(.medium)
                 .textFieldStyle(.roundedBorder)
-                .onChange(of: groupName) { _, newValue in
-                    guard isNameFocused else { return }
-                    var updatedGroup = group
-                    updatedGroup.name = newValue
-                    store.updateGroup(updatedGroup)
-                }
         }
         .task(id: groupId) {
             GroupSwitchPerformanceTracker.shared.markHeaderVisible(for: groupId)
@@ -161,7 +162,7 @@ struct GroupEditView: View {
     }
 
     private func appsSection(for group: AppGroup) -> some View {
-        let displayedApps = dragPreviewApps ?? group.apps
+        let displayedApps = dragSession?.previewApps ?? group.apps
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -185,7 +186,7 @@ struct GroupEditView: View {
                     ForEach(Array(displayedApps.enumerated()), id: \.element.id) { index, app in
                         AppGridItemView(
                             app: app,
-                            isPlaceholder: draggingApp?.id == app.id,
+                            isPlaceholder: dragSession?.app.id == app.id,
                             canMoveEarlier: index > 0,
                             canMoveLater: index < displayedApps.count - 1,
                             onDelete: {
@@ -199,16 +200,15 @@ struct GroupEditView: View {
                             },
                             onIconResolved: {
                                 GroupSwitchPerformanceTracker.shared.markGroupIconResolved(itemId: app.id, for: groupId)
-                            }
+                            },
+                            onDragBegan: {
+                                dragSession = AppReorderSession(app: app, apps: group.apps)
+                            },
+                            onDragEnded: endAppDrag
                         )
-                        .onDrag {
-                            draggingApp = app
-                            return NSItemProvider(object: app.id.uuidString as NSString)
-                        }
                         .onDrop(of: [.text], delegate: AppReorderDelegate(
                             item: app,
-                            draggingApp: $draggingApp,
-                            dragPreviewApps: $dragPreviewApps,
+                            session: $dragSession,
                             store: store,
                             groupId: groupId
                         ))
@@ -216,7 +216,7 @@ struct GroupEditView: View {
                 }
                 .padding(.vertical, 8)
                 // Only animate the temporary drag preview; switching groups should update immediately.
-                .animation(reduceMotion ? nil : .default, value: dragPreviewApps?.map(\.id) ?? [])
+                .animation(reduceMotion ? nil : .default, value: dragSession?.previewApps.map(\.id) ?? [])
             }
 
             addAppsPanel(
@@ -369,14 +369,17 @@ struct GroupEditView: View {
         }
     }
 
+    private func endAppDrag() {
+        dragSession = nil
+    }
+
     private func loadGroupData() {
         scheduleSecondarySectionsMount()
 
         if let group = group {
-            groupName = group.name
             IconCache.shared.prefetchIcons(for: group.apps)
         }
-        dragPreviewApps = nil
+        endAppDrag()
         quickAddRefreshTask?.cancel()
         quickAddCandidates = []
         isRefreshingQuickAddCandidates = false
@@ -581,10 +584,6 @@ private struct GroupShortcutEditor: View {
         )
     }
 
-    private var shouldShowSuggestions: Bool {
-        !suggestionShortcuts.isEmpty
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Keyboard Shortcut".localized(language: selectedLanguage))
@@ -604,12 +603,10 @@ private struct GroupShortcutEditor: View {
                         GroupSwitchPerformanceTracker.shared.markRecorderMounted(for: groupId)
                     }
 
-                if shouldShowSuggestions {
-                    ShortcutSuggestionRow(
-                        suggestions: suggestionShortcuts,
-                        onSelect: assignShortcut
-                    )
-                }
+                ShortcutSuggestionRow(
+                    suggestions: { suggestionShortcuts },
+                    onSelect: assignShortcut
+                )
             }
 
             SettingsSectionDivider()
@@ -665,11 +662,13 @@ private struct GroupShortcutEditor: View {
     @MainActor
     private func applyShortcut(_ shortcut: KeyboardShortcuts.Shortcut?) {
         let previousShortcut = currentShortcut
-        if previousShortcut != shortcut, let previousShortcut {
+        guard !store.needsGroupRecovery, previousShortcut != shortcut else { return }
+        if let previousShortcut {
             store.rememberShortcut(previousShortcut, for: groupId)
         }
 
         KeyboardShortcuts.setShortcut(shortcut, for: shortcutName)
+        store.configurationDidChange()
         refreshShortcutState()
     }
 
@@ -744,13 +743,20 @@ struct GroupCyclingModePicker: View {
     }
 }
 
-private struct ShortcutSuggestionRow: View {
-    let suggestions: [KeyboardShortcuts.Shortcut]
+struct ShortcutSuggestionRow: View {
+    let suggestions: () -> [KeyboardShortcuts.Shortcut]
     let onSelect: (KeyboardShortcuts.Shortcut) -> Void
 
     @AppStorage("selectedLanguage") private var selectedLanguage = "system"
 
     var body: some View {
+        let available = suggestions()
+        if !available.isEmpty {
+            buttons(for: available)
+        }
+    }
+
+    private func buttons(for suggestions: [KeyboardShortcuts.Shortcut]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -785,10 +791,21 @@ private struct ShortcutSuggestionRow: View {
     }
 }
 
+struct AppReorderSession {
+    let app: AppItem
+    let originalApps: [AppItem]
+    var previewApps: [AppItem]
+
+    init(app: AppItem, apps: [AppItem]) {
+        self.app = app
+        self.originalApps = apps
+        self.previewApps = apps
+    }
+}
+
 struct AppReorderDelegate: DropDelegate {
     let item: AppItem
-    @Binding var draggingApp: AppItem?
-    @Binding var dragPreviewApps: [AppItem]?
+    @Binding var session: AppReorderSession?
     let store: GroupStore
     let groupId: UUID
 
@@ -797,40 +814,33 @@ struct AppReorderDelegate: DropDelegate {
     }
 
     func updatePreviewOrder() {
-        guard let draggingApp,
-              draggingApp.id != item.id
-        else { return }
-
-        let currentApps = dragPreviewApps ?? store.groups.first(where: { $0.id == groupId })?.apps ?? []
-        guard let fromIndex = currentApps.firstIndex(of: draggingApp),
-              let toIndex = currentApps.firstIndex(of: item)
-        else { return }
-
+        guard var drag = session, drag.app.id != item.id,
+              let fromIndex = drag.previewApps.firstIndex(of: drag.app),
+              let toIndex = drag.previewApps.firstIndex(of: item) else { return }
         let destination = toIndex > fromIndex ? toIndex + 1 : toIndex
-        var updatedApps = currentApps
-        updatedApps.move(fromOffsets: IndexSet(integer: fromIndex), toOffset: destination)
-
-        guard updatedApps != currentApps else { return }
-        dragPreviewApps = updatedApps
+        drag.previewApps.move(fromOffsets: IndexSet(integer: fromIndex), toOffset: destination)
+        session = drag
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
         return DropProposal(operation: .move)
     }
 
+    func validateDrop(info: DropInfo) -> Bool {
+        session != nil
+    }
+
     func performDrop(info: DropInfo) -> Bool {
+        guard session != nil else { return false }
         commitPreviewOrder()
         return true
     }
 
     func commitPreviewOrder() {
-        defer {
-            draggingApp = nil
-            dragPreviewApps = nil
-        }
-
-        guard let previewApps = dragPreviewApps else { return }
-        store.replaceApps(in: groupId, with: previewApps)
+        defer { session = nil }
+        guard let drag = session,
+              store.groups.first(where: { $0.id == groupId })?.apps == drag.originalApps else { return }
+        store.replaceApps(in: groupId, with: drag.previewApps)
     }
 }
 

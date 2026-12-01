@@ -165,7 +165,7 @@ sleep 0.5 && cat "$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/shor
     - `backupindex=<1-based-index>` (alias for `index`)
   - If no selector is provided, the latest backup is restored.
   - Selector precedence: `path/file` > `name` > `index/backupindex` > latest.
-  - `name` must be a plain backup filename (no path separators and no `..`).
+  - `name` must be a plain backup filename (no path separators and no `..`). Use the full filename from the backup folder. Each new checkpoint includes a unique ID so a link to a deleted backup cannot restore a later snapshot.
 
 Examples:
 
@@ -174,7 +174,7 @@ open "shortcutcycle://backup"
 open "shortcutcycle://flush-auto-save"
 open "shortcutcycle://restore-backup"
 open "shortcutcycle://restore-backup?index=2"
-open "shortcutcycle://restore-backup?name=backup%202026-03-01%2000-00-00.json"
+open "shortcutcycle://restore-backup?name=backup%20checkpoint-42_537B401B-B5D0-4503-A7CD-FE6F8F42FA97.json"
 open "shortcutcycle://restore-backup?path=$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/backup.json"
 open "shortcutcycle://restore-backup?file=$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/backup.json"
 ```

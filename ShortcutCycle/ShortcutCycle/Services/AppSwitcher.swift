@@ -12,6 +12,63 @@ import ShortcutCycleCore
 
 // MARK: - AppSwitcher
 
+/// Delayed recovery may only act on the most recent switch, including switches
+/// that have been accepted but are still waiting for the modifier release.
+@MainActor
+final class AppSwitchIntent {
+    private(set) static var current = AppSwitchIntent()
+
+    @discardableResult
+    static func begin() -> AppSwitchIntent {
+        current = AppSwitchIntent()
+        return current
+    }
+
+    var isCurrent: Bool { self === Self.current }
+
+    typealias Scheduler = (@escaping @MainActor @Sendable () -> Void) -> Void
+
+    nonisolated static func afterWindowCheckDelay(_ action: @escaping @MainActor @Sendable () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: action)
+    }
+
+    nonisolated static func afterActivationDelay(_ action: @escaping @MainActor @Sendable () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: action)
+    }
+
+    func restoreWindowsIfNeeded(
+        scheduleCheck: Scheduler = afterWindowCheckDelay,
+        scheduleReopen: @escaping Scheduler = afterActivationDelay,
+        hasVisibleWindows: @escaping @MainActor () -> Bool,
+        reactivate: @escaping @MainActor () -> Void,
+        reopen: @escaping @MainActor () -> Void
+    ) {
+        scheduleCheck {
+            guard self.isCurrent, !hasVisibleWindows() else { return }
+            reactivate()
+            scheduleReopen {
+                guard self.isCurrent else { return }
+                reopen()
+            }
+        }
+    }
+}
+
+enum OnScreenWindows {
+    private static func snapshot() -> [[String: Any]]? {
+        CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+    }
+
+    static func owners() -> Set<pid_t>? {
+        guard let windows = snapshot() else { return nil }
+        return Set(windows.compactMap { $0[kCGWindowOwnerPID as String] as? pid_t })
+    }
+
+    static func hasWindows(for pid: pid_t) -> Bool {
+        snapshot()?.contains { $0[kCGWindowOwnerPID as String] as? pid_t == pid } ?? true
+    }
+}
+
 /// Handles the core app switching logic for groups
 @MainActor
 class AppSwitcher: @preconcurrency ObservableObject {
@@ -44,288 +101,108 @@ class AppSwitcher: @preconcurrency ObservableObject {
     
     /// Handle a shortcut activation for a given group
     func handleShortcut(for group: AppGroup, store: GroupStore, frontmostAppIdAtKeyDown: String? = nil) {
-        let modifierFlags = getModifierFlags(for: group)
-        let shortcutString = group.shortcutDisplayString
-        let activeKey = getShortcutKey(for: group)
-        // A cold-start invocation should advance from the frontmost app just as
-        // a continuing invocation does. Only a genuine cross-group transition
-        // restores the destination group's saved context.
-        let prioritizeFrontmost = lastInvokedGroupId == nil || lastInvokedGroupId == group.id
-        
-        let hudItems = getHUDItems(for: group)
+        guard !group.apps.isEmpty else { return }
 
-        let handled: Bool
-        // If "Open App If Needed" is enabled, we cycle through ALL apps
-        if group.shouldOpenAppIfNeeded {
-             if hudItems.isEmpty { return }
-             handled = cycleAllApps(
-                hudItems: hudItems,
-                group: group,
-                store: store,
-                modifierFlags: modifierFlags,
-                shortcut: shortcutString,
-                activeKey: activeKey,
-                frontmostAppIdAtKeyDown: frontmostAppIdAtKeyDown,
-                prioritizeFrontmost: prioritizeFrontmost
-             )
-        } else {
-             // Legacy behavior: Only cycle running apps
-             handled = cycleRunningAppsOnly(
-                hudItems: hudItems,
-                group: group,
-                store: store,
-                modifierFlags: modifierFlags,
-                shortcut: shortcutString,
-                activeKey: activeKey,
-                frontmostAppIdAtKeyDown: frontmostAppIdAtKeyDown,
-                prioritizeFrontmost: prioritizeFrontmost
-             )
-        }
-
-        if handled {
-            lastInvokedGroupId = group.id
-        }
+        cycle(in: group, items: getHUDItems(for: group), store: store, frontmostAppId: frontmostAppIdAtKeyDown)
     }
 
     func handleShortcutRelease(for groupId: UUID) {
         HUDManager.shared.handleShortcutKeyUp(for: groupId)
     }
-    
-    // MARK: - Logic for "Open App If Needed" (New Feature)
-    
-    private func cycleAllApps(hudItems: [HUDAppItem], group: AppGroup, store: GroupStore, modifierFlags: NSEvent.ModifierFlags?, shortcut: String?, activeKey: KeyboardShortcuts.Key?, frontmostAppIdAtKeyDown: String?, prioritizeFrontmost: Bool) -> Bool {
-        // If the HUD is currently self-driving (looping via timer), ignore external shortcut requests (Key Repeats)
-        // This prevents double-incrementing when holding the key.
-        if HUDManager.shared.isLooping {
-            return false
+
+    /// Resolves a switch against one snapshot of the group's available apps.
+    func cycle(in group: AppGroup, items: [HUDAppItem], store: GroupStore, frontmostAppId: String?) {
+        let hud = HUDManager.shared
+        let showHUD = UserDefaults.standard.bool(forKey: "showHUD")
+        let prioritizeFrontmost = lastInvokedGroupId == nil || lastInvokedGroupId == group.id
+
+        guard let firstApp = group.apps.first else { return }
+        hud.cancelSessionIfNeeded(for: group.id, showHUD: showHUD)
+        guard !hud.isLooping else { return }
+        AppSwitchIntent.begin()
+        if lastInvokedGroupId != group.id {
+            cycleSessionState = nil
         }
+        lastInvokedGroupId = group.id
 
-        let liveItemIds = Set(hudItems.map { $0.id })
-
-        // Determine the next app to activate
-        var nextAppId: String
-
-        // Check if any app from the group is currently running
-        let hasRunningApp = hudItems.contains { $0.isRunning }
-
-        // Use shared logic
-        let cycleItems = hudItems.map { CyclingAppItem(id: $0.id) }
-        let frontmostAppUniqueId = frontmostAppIdAtKeyDown ?? currentFrontmostApplicationId()
-
-        let resolvableItems = hudItems.map { ResolvableAppItem(id: $0.id, bundleId: $0.bundleId) }
-        let resolvedLastActiveId = AppCyclingLogic.resolveLastActiveId(
-            storedId: group.lastActiveAppBundleId,
-            items: resolvableItems
-        )
-
-        let isHUDSessionActive = HUDManager.shared.isSessionActive
-        nextAppId = AppCyclingLogic.nextAppId(
-            items: cycleItems,
-            currentFrontmostAppId: frontmostAppUniqueId,
-            currentHUDSelectionId: HUDManager.shared.currentSelectedAppId,
-            lastActiveAppId: resolvedLastActiveId,
-            isHUDVisible: isHUDSessionActive,
-            prioritizeFrontmost: prioritizeFrontmost
-        )
-        nextAppId = resolveSessionNextAppId(
-            groupId: group.id,
-            itemIds: cycleItems.map(\.id),
-            fallbackNextId: nextAppId,
-            isHUDVisible: isHUDSessionActive
-        )
-
-        // If no app from the group is running, launch the first app and show overlay
-        if !hasRunningApp {
-            nextAppId = hudItems[0].id
-            store.updateLastActiveApp(bundleId: nextAppId, for: group.id)
-            store.updateMRUOrder(activatedId: hudItems[0].id, activatedBundleId: hudItems[0].bundleId, for: group.id, liveItemIds: liveItemIds)
-            if let item = hudItems.first {
-                activateOrLaunch(bundleId: item.bundleId, pid: item.pid)
-                LaunchOverlayManager.shared.show(appName: item.name, appIcon: item.icon)
-            }
-            return true
-        }
-
-        // Find the HUDAppItem for the next app
-        let nextItem = hudItems.first { $0.id == nextAppId }
-
-        // Store composite ID (e.g. "bundleId::pid") so we can identify the exact
-        // instance next time. Falls back gracefully if the PID changes on restart.
-        store.updateLastActiveApp(bundleId: nextItem?.id ?? nextAppId, for: group.id)
-
-        let hudShown = showHUD(
-            items: hudItems,
-            activeAppId: nextAppId,
-            groupId: group.id,
-            modifierFlags: modifierFlags,
-            shortcut: shortcut,
-            activeKey: activeKey,
-            shouldActivate: true,
-            onSelect: { [weak store] selectedId in
-                Task { @MainActor in
-                    store?.updateLastActiveApp(bundleId: selectedId, for: group.id)
-                }
-            },
-            onFinalize: { [weak store] selectedId in
-                Task { @MainActor in
-                    let bundleId = hudItems.first(where: { $0.id == selectedId })?.bundleId ?? selectedId
-                    store?.updateMRUOrder(activatedId: selectedId, activatedBundleId: bundleId, for: group.id, liveItemIds: liveItemIds)
-                }
-            }
-        )
-
-        if !hudShown {
-             activateOrLaunch(bundleId: nextItem?.bundleId ?? nextAppId, pid: nextItem?.pid)
-             store.updateMRUOrder(activatedId: nextItem?.id ?? nextAppId, activatedBundleId: nextItem?.bundleId ?? nextAppId, for: group.id, liveItemIds: liveItemIds)
-        }
-        return true
-    }
-    
-    // MARK: - Legacy Logic (Only Running Apps)
-    
-    private func cycleRunningAppsOnly(hudItems: [HUDAppItem], group: AppGroup, store: GroupStore, modifierFlags: NSEvent.ModifierFlags?, shortcut: String?, activeKey: KeyboardShortcuts.Key?, frontmostAppIdAtKeyDown: String?, prioritizeFrontmost: Bool) -> Bool {
-        // If the HUD is currently self-driving (looping via timer), ignore external shortcut requests (Key Repeats)
-        if HUDManager.shared.isLooping {
-            return false
-        }
-
-        let runningItems = hudItems.filter { $0.isRunning }
-        let liveItemIds = Set(runningItems.map { $0.id })
-
-        if runningItems.isEmpty {
-            // No apps running - launch the first app and show launching overlay
-            if let firstApp = group.apps.first {
-                launchApp(bundleIdentifier: firstApp.bundleIdentifier)
-                store.updateLastActiveApp(bundleId: firstApp.bundleIdentifier, for: group.id)
-                store.updateMRUOrder(activatedId: firstApp.bundleIdentifier, activatedBundleId: firstApp.bundleIdentifier, for: group.id, liveItemIds: [])
-                LaunchOverlayManager.shared.show(
-                    appName: firstApp.name,
-                    appIcon: getIcon(for: firstApp)
+        if !items.contains(where: \.isRunning) {
+            hud.cancelSession()
+            // In open-if-needed mode, MRU may put another app first.
+            let item = items.first ?? HUDAppItem(bundleId: firstApp.bundleIdentifier, name: firstApp.name, icon: getIcon(for: firstApp))
+            if !showHUD && group.shouldOpenAppIfNeeded {
+                cycleSessionState = CycleSessionState(
+                    groupId: group.id, cycleOrder: items.map(\.id),
+                    lastSelectedId: item.id, updatedAt: Date()
                 )
-                return true
-            }
-            return false
-        }
-        
-        if runningItems.count == 1 {
-            // Toggle behavior
-            let item = runningItems[0]
-            // Find the specific app by PID if available
-            let app: NSRunningApplication? = {
-                if let pid = item.pid {
-                    return NSRunningApplication.runningApplications(withBundleIdentifier: item.bundleId)
-                        .first { $0.processIdentifier == pid }
-                }
-                return NSRunningApplication.runningApplications(withBundleIdentifier: item.bundleId).first
-            }()
-            
-            if let app, isRunningAppActive(app) {
-                // With only one eligible running app there is nothing to choose.
-                // Treat the shortcut as an immediate toggle and never create a
-                // HUD session, even when the HUD setting is enabled.
-                hideRunningApp(app)
-                store.updateMRUOrder(activatedId: item.id, activatedBundleId: item.bundleId, for: group.id, liveItemIds: liveItemIds)
             } else {
-                store.updateLastActiveApp(bundleId: item.id, for: group.id)
-                let hudShown = showHUD(
-                    items: runningItems,
-                    activeAppId: item.id,
-                    groupId: group.id,
-                    modifierFlags: modifierFlags,
-                    shortcut: shortcut,
-                    activeKey: activeKey,
-                    onSelect: { [weak store] selectedId in
-                        Task { @MainActor in
-                             store?.updateLastActiveApp(bundleId: selectedId, for: group.id)
-                        }
-                    },
-                    onFinalize: { [weak store] selectedId in
-                        Task { @MainActor in
-                            let bundleId = runningItems.first(where: { $0.id == selectedId })?.bundleId ?? selectedId
-                            store?.updateMRUOrder(activatedId: selectedId, activatedBundleId: bundleId, for: group.id, liveItemIds: liveItemIds)
-                        }
-                    }
-                )
-                if !hudShown {
-                    activateOrLaunch(bundleId: item.bundleId, pid: item.pid)
-                    store.updateMRUOrder(activatedId: item.id, activatedBundleId: item.bundleId, for: group.id, liveItemIds: liveItemIds)
-                }
+                cycleSessionState = nil
             }
-            return true
+            if group.shouldOpenAppIfNeeded {
+                activateOrLaunch(bundleId: item.bundleId, pid: item.pid)
+            } else {
+                launchApp(bundleIdentifier: item.bundleId)
+            }
+            store.updateLastActiveApp(bundleId: item.id, for: group.id)
+            store.updateMRUOrder(activatedId: item.id, activatedBundleId: item.bundleId, for: group.id, liveItemIds: Set(items.map(\.id)))
+            LaunchOverlayManager.shared.show(appName: item.name, appIcon: item.icon)
+            return
         }
-        
-        // Cycle logic
-        var nextAppId: String
-        
-        // Use shared logic
-        let cycleItems = runningItems.map { CyclingAppItem(id: $0.id) }
-        let frontmostAppUniqueId = frontmostAppIdAtKeyDown ?? currentFrontmostApplicationId()
 
-        let resolvableItems = runningItems.map { ResolvableAppItem(id: $0.id, bundleId: $0.bundleId) }
-        let resolvedLastActiveId = AppCyclingLogic.resolveLastActiveId(
+        let isRunningOnlyToggle = !group.shouldOpenAppIfNeeded && items.count == 1
+        if isRunningOnlyToggle, let item = items.first {
+            cycleSessionState = nil
+            let apps = NSRunningApplication.runningApplications(withBundleIdentifier: item.bundleId)
+            if let app = apps.first(where: { item.pid == nil || $0.processIdentifier == item.pid }), isRunningAppActive(app) {
+                hud.cancelSession()
+                hideRunningApp(app)
+                store.updateMRUOrder(activatedId: item.id, activatedBundleId: item.bundleId, for: group.id, liveItemIds: [item.id])
+                return
+            }
+        }
+
+        let ids = items.map(\.id)
+        let lastActiveId = AppCyclingLogic.resolveLastActiveId(
             storedId: group.lastActiveAppBundleId,
-            items: resolvableItems
+            items: items.map { ResolvableAppItem(id: $0.id, bundleId: $0.bundleId) }
         )
-
-        let isHUDSessionActive = HUDManager.shared.isSessionActive
-        nextAppId = AppCyclingLogic.nextAppId(
-            items: cycleItems,
-            currentFrontmostAppId: frontmostAppUniqueId,
-            currentHUDSelectionId: HUDManager.shared.currentSelectedAppId,
-            lastActiveAppId: resolvedLastActiveId,
-            isHUDVisible: isHUDSessionActive,
+        let nextId = AppCyclingLogic.nextAppId(
+            items: ids.map { CyclingAppItem(id: $0) },
+            currentFrontmostAppId: frontmostAppId ?? currentFrontmostApplicationId(),
+            currentHUDSelectionId: hud.currentSelectedAppId,
+            lastActiveAppId: lastActiveId,
+            isHUDVisible: hud.isSessionActive,
             prioritizeFrontmost: prioritizeFrontmost
         )
-        nextAppId = resolveSessionNextAppId(
-            groupId: group.id,
-            itemIds: cycleItems.map(\.id),
-            fallbackNextId: nextAppId,
-            isHUDVisible: isHUDSessionActive
-        )
-        
-        // Find the HUDAppItem for the next app
-        let nextItem = runningItems.first { $0.id == nextAppId }
-        
-        // Store composite ID so we can identify the exact instance next time
-        store.updateLastActiveApp(bundleId: nextItem?.id ?? nextAppId, for: group.id)
-
-        let hudShown = showHUD(
-            items: runningItems,
-            activeAppId: nextAppId,
-            groupId: group.id,
-            modifierFlags: modifierFlags,
-            shortcut: shortcut,
-            activeKey: activeKey,
-            onSelect: { [weak store] selectedId in
-                Task { @MainActor in
-                    store?.updateLastActiveApp(bundleId: selectedId, for: group.id)
-                }
-            },
-            onFinalize: { [weak store] selectedId in
-                Task { @MainActor in
-                    let bundleId = runningItems.first(where: { $0.id == selectedId })?.bundleId ?? selectedId
-                    store?.updateMRUOrder(activatedId: selectedId, activatedBundleId: bundleId, for: group.id, liveItemIds: liveItemIds)
-                }
-            }
-        )
-
-        if !hudShown {
-             activateOrLaunch(bundleId: nextItem?.bundleId ?? nextAppId, pid: nextItem?.pid)
-             store.updateMRUOrder(activatedId: nextItem?.id ?? nextAppId, activatedBundleId: nextItem?.bundleId ?? nextAppId, for: group.id, liveItemIds: liveItemIds)
+        let selectedId = resolveSessionNextAppId(groupId: group.id, itemIds: ids, fallbackNextId: nextId, useSession: !showHUD && !isRunningOnlyToggle, isHUDVisible: hud.isSessionActive)
+        let liveItemIds = Set(ids)
+        let finalize: (String) -> Void = { [weak store] id in
+            guard let item = items.first(where: { $0.id == id }), let store else { return }
+            store.updateLastActiveApp(bundleId: item.id, for: group.id)
+            store.updateMRUOrder(activatedId: item.id, activatedBundleId: item.bundleId, for: group.id, liveItemIds: liveItemIds)
         }
-        return true
+
+        if showHUD {
+            let shortcut = KeyboardShortcuts.getShortcut(for: group.shortcutName)
+            hud.scheduleShow(
+                items: items, activeAppId: selectedId, groupId: group.id,
+                modifierFlags: shortcut?.modifiers, shortcut: group.shortcutDisplayString,
+                activeKey: shortcut?.key, onFinalize: finalize
+            )
+        } else if let item = items.first(where: { $0.id == selectedId }) {
+            activateOrLaunch(bundleId: item.bundleId, pid: item.pid)
+            finalize(item.id)
+        }
     }
-    
+
     // MARK: - Helpers
 
-    private func resolveSessionNextAppId(groupId: UUID, itemIds: [String], fallbackNextId: String, isHUDVisible: Bool) -> String {
-        let shouldUseSession = !UserDefaults.standard.bool(forKey: "showHUD")
+    private func resolveSessionNextAppId(groupId: UUID, itemIds: [String], fallbackNextId: String, useSession: Bool, isHUDVisible: Bool) -> String {
         let result = CycleSessionLogic.nextId(
             state: cycleSessionState,
             groupId: groupId,
             currentItemIds: itemIds,
             fallbackNextId: fallbackNextId,
-            useSession: shouldUseSession,
+            useSession: useSession,
             isHUDVisible: isHUDVisible,
             now: Date(),
             timeout: cycleSessionTimeout
@@ -388,7 +265,7 @@ class AppSwitcher: @preconcurrency ObservableObject {
         items = HUDItemFilter.filter(
             items,
             isHidden: { pid in NSRunningApplication(processIdentifier: pid)?.isHidden == true },
-            hasVisibleWindows: { [self] pid in self.hasVisibleWindows(pid: pid) }
+            visibleWindowOwners: OnScreenWindows.owners
         )
 
         // Apply MRU sort
@@ -430,46 +307,6 @@ class AppSwitcher: @preconcurrency ObservableObject {
         IconCache.shared.getIcon(for: appItem)
     }
     
-    /// Overload for direct Launch overlay use case which might pass different things?
-    // The previous getIcon was for AppItem.
-    // getHUDItems uses getIcon(for: appItem).
-    
-    /// Get the KeyboardShortcuts.Key from the shortcut
-    private func getShortcutKey(for group: AppGroup) -> KeyboardShortcuts.Key? {
-        guard let shortcut = KeyboardShortcuts.getShortcut(for: group.shortcutName) else {
-            return nil
-        }
-        return shortcut.key
-    }
-
-    /// Get the NSEvent.ModifierFlags from the KeyboardShortcuts shortcut
-    private func getModifierFlags(for group: AppGroup) -> NSEvent.ModifierFlags? {
-        guard let shortcut = KeyboardShortcuts.getShortcut(for: group.shortcutName) else {
-            return nil
-        }
-        return shortcut.modifiers
-    }
-    
-    @discardableResult
-    private func showHUD(items: [HUDAppItem], activeAppId: String, groupId: UUID, modifierFlags: NSEvent.ModifierFlags?, shortcut: String?, activeKey: KeyboardShortcuts.Key? = nil, shouldActivate: Bool = true, immediate: Bool = false, onSelect: ((String) -> Void)? = nil, onFinalize: ((String) -> Void)? = nil) -> Bool {
-        if UserDefaults.standard.bool(forKey: "showHUD") {
-            HUDManager.shared.scheduleShow(
-                items: items,
-                activeAppId: activeAppId,
-                groupId: groupId,
-                modifierFlags: modifierFlags,
-                shortcut: shortcut,
-                activeKey: activeKey,
-                shouldActivate: shouldActivate,
-                immediate: immediate,
-                onSelect: onSelect,
-                onFinalize: onFinalize
-            )
-            return true
-        }
-        return false
-    }
-    
     private func activateOrLaunch(bundleId: String, pid: pid_t? = nil) {
         if let pid = pid {
             // Activate specific instance by PID
@@ -487,39 +324,15 @@ class AppSwitcher: @preconcurrency ObservableObject {
         }
     }
 
-    private func hasVisibleWindows(pid: pid_t) -> Bool {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
-            return true
-        }
-        return list.contains { ($0[kCGWindowOwnerPID as String] as? Int32) == pid }
-    }
-
     private func activateRunningApp(_ app: NSRunningApplication, bundleId: String) {
         unhideRunningApp(app)
         _ = activateRunningAppInstance(app)
         let pid = app.processIdentifier
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            guard let self else { return }
-            guard !self.hasVisibleWindows(pid: pid) else { return }
-            _ = self.activateRunningAppInstance(app)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                self?.relaunchToFront(bundleId: bundleId)
-            }
-        }
-    }
-
-    private func relaunchToFront(bundleId: String) {
-        guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) else {
-            print("Could not find app with bundle identifier: \(bundleId)")
-            return
-        }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
-        NSWorkspace.shared.openApplication(at: appURL, configuration: configuration) { _, error in
-            if let error = error {
-                print("Failed to reactivate app: \(error)")
-            }
-        }
+        AppSwitchIntent.current.restoreWindowsIfNeeded(
+            hasVisibleWindows: { OnScreenWindows.hasWindows(for: pid) },
+            reactivate: { [weak self] in _ = self?.activateRunningAppInstance(app) },
+            reopen: { [weak self] in self?.launchApp(bundleIdentifier: bundleId) }
+        )
     }
 
     /// Launch an app by bundle identifier

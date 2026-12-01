@@ -196,3 +196,22 @@
 "Share your experience on the App Store." = "Share your experience on the App Store.";
 "Write a Review..." = "Write a Review...";
 "Opens the App Store review page." = "Opens the App Store review page.";
+
+/* Group editing and recovery */
+"Rename Group" = "Rename Group";
+"Name" = "Name";
+"Untitled Group" = "Untitled Group";
+"Group Position" = "Group Position";
+"Recover your groups" = "Recover your groups";
+"Your saved groups could not be read. Choose a backup or start with the default groups." = "Your saved groups could not be read. Choose a backup or start with the default groups.";
+"Use Default Groups" = "Use Default Groups";
+"Start with the default groups?" = "Start with the default groups?";
+"Restore from %@?" = "Restore from %@?";
+"The backup changed. Review it again before restoring." = "The backup changed. Review it again before restoring.";
+"Latest backup: %@" = "Latest backup: %@";
+
+/* Import and restore errors */
+"Conflicting shortcut assignments for the same group." = "Conflicting shortcut assignments for the same group.";
+"Failed to import settings from %@: %@" = "Failed to import settings from %@: %@";
+"Failed to restore backup from %@: %@" = "Failed to restore backup from %@: %@";
+"URL Command Failed" = "URL Command Failed";

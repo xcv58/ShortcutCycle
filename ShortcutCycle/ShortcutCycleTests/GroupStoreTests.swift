@@ -2,9 +2,8 @@ import XCTest
 import KeyboardShortcuts
 #if canImport(ShortcutCycleCore)
 @testable import ShortcutCycleCore
-#else
-@testable import ShortcutCycle
 #endif
+@testable import ShortcutCycle
 
 private final class FailingCreateDirectoryFileManager: FileManager {
     private let mockedAppSupportURL: URL
@@ -38,7 +37,7 @@ private final class FailingCreateDirectoryFileManager: FileManager {
     }
 }
 
-private final class IsolatedAppSupportFileManager: FileManager {
+final class IsolatedAppSupportFileManager: FileManager {
     let appSupportURL: URL
 
     init(appSupportURL: URL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)) {
@@ -60,7 +59,7 @@ private final class IsolatedAppSupportFileManager: FileManager {
 }
 
 @MainActor
-final class GroupStoreTests: XCTestCase {
+final class GroupStoreTests: IsolatedShortcutDefaultsTestCase {
 
     var userDefaults: UserDefaults!
     var store: GroupStore!
@@ -713,11 +712,165 @@ final class GroupStoreTests: XCTestCase {
         // Make a change
         _ = store.addGroup(name: "Changed")
 
-        // Small delay to ensure different timestamp
-        Thread.sleep(forTimeInterval: 1.1)
-
         let second = store.manualBackup()
         XCTAssertEqual(second, .saved)
+    }
+
+    func testPublicationSlotsPreserveEveryDistinctCheckpoint() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let isolated = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
+        let payloads = ["first", "second", "third"].map { Data($0.utf8) }
+        for payload in payloads {
+            try isolated.writeBackup(payload)
+        }
+        let urls = try FileManager.default.contentsOfDirectory(at: isolated.backupDirectory, includingPropertiesForKeys: nil)
+        XCTAssertEqual(urls.count, payloads.count)
+        XCTAssertTrue(urls.allSatisfy { $0.lastPathComponent.hasPrefix("backup ") && $0.pathExtension == "json" })
+        XCTAssertEqual(Set(try urls.map { try Data(contentsOf: $0) }), Set(payloads))
+    }
+
+    func testManualBackupDedupesAgainstSameFileAsLatestURLRestoreWhenDatesTie() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let isolated = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
+        let directory = isolated.backupDirectory
+        let first = directory.appendingPathComponent("backup a.json")
+        let last = directory.appendingPathComponent("backup b.json")
+        try isolated.exportData().write(to: last)
+        try Data("older snapshot".utf8).write(to: first)
+        let commonDate = Date(timeIntervalSinceReferenceDate: 123_456)
+        for file in [first, last] {
+            try files.setAttributes([.creationDate: commonDate], ofItemAtPath: file.path)
+        }
+        XCTAssertEqual(URLCommandFileValidation.creationDate(for: first), URLCommandFileValidation.creationDate(for: last))
+        let latest = try URLCommandFileValidation.resolveBackupURL(
+            target: nil, backupDirectory: directory, home: files.appSupportURL
+        ).get()
+        XCTAssertEqual(latest.lastPathComponent, last.lastPathComponent)
+        XCTAssertEqual(isolated.manualBackup(), .noChange)
+    }
+
+    func testPublishedOrderDrivesBrowserRestoreDedupeAndRetentionAfterClockRollback() async throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let isolated = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
+        let group = try XCTUnwrap(isolated.groups.first)
+        let directory = isolated.backupDirectory
+        let date = Date().addingTimeInterval(-10)
+        let legacy = directory.appendingPathComponent("backup 2026-01-01 00-00-00.json")
+        try isolated.exportData().write(to: legacy)
+        try files.setAttributes([.creationDate: date.addingTimeInterval(600)], ofItemAtPath: legacy.path)
+        var checkpoints: [URL] = []
+        for name in ["First", "Second", "Third"] {
+            isolated.renameGroup(group, newName: name)
+            XCTAssertEqual(isolated.manualBackup(), .saved)
+            let latest = try URLCommandFileValidation.resolveBackupURL(target: nil, backupDirectory: directory, home: files.appSupportURL).get()
+            let timestamp = checkpoints.count == 2 ? date.addingTimeInterval(-60) : date
+            try files.setAttributes([.creationDate: timestamp], ofItemAtPath: latest.path)
+            checkpoints.append(latest)
+            XCTAssertEqual(isolated.manualBackup(), .noChange)
+        }
+
+        let expected = Array(checkpoints.reversed()) + [legacy]
+        let reader = BackupBrowserReader()
+        let listed = await reader.list(in: directory)
+        XCTAssertEqual(listed.map { $0.url.lastPathComponent }, expected.map(\.lastPathComponent))
+        let pair = await reader.pair(selected: listed[0].url, comparing: listed[1].url)
+        XCTAssertEqual(pair.0?.export.groups.first?.name, "Third")
+        XCTAssertEqual(pair.1?.export.groups.first?.name, "Second")
+        for (index, url) in expected.enumerated() {
+            let restored = try URLCommandFileValidation.resolveBackupURL(target: .index(index + 1), backupDirectory: directory, home: files.appSupportURL).get()
+            XCTAssertEqual(restored.lastPathComponent, url.lastPathComponent)
+        }
+        let restoredLegacy = try URLCommandFileValidation.resolveBackupURL(target: .name(legacy.lastPathComponent), backupDirectory: directory, home: files.appSupportURL).get()
+        XCTAssertEqual(restoredLegacy.lastPathComponent, legacy.lastPathComponent)
+        let history = expected.map { BackupRetention.TimedFile(url: $0, date: URLCommandFileValidation.creationDate(for: $0)) }
+        XCTAssertEqual(Set(BackupRetention.filesToDelete(from: history, maxCount: 2)), Set([legacy, checkpoints[0]]))
+    }
+
+    func testDeletingNewestBackupNeverRedirectsItsSavedNameToAnotherSnapshot() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let original = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
+        let directory = original.backupDirectory
+        let group = try XCTUnwrap(original.groups.first)
+        func resolve(_ target: URLBackupTarget?) throws -> URL {
+            try URLCommandFileValidation.resolveBackupURL(target: target, backupDirectory: directory, home: files.appSupportURL).get()
+        }
+        func snapshotName(_ url: URL) throws -> String? {
+            try SettingsExport.validate(data: Data(contentsOf: url)).get().groups.first?.name
+        }
+
+        XCTAssertEqual(original.manualBackup(), .saved)
+        original.renameGroup(group, newName: "Deleted checkpoint")
+        XCTAssertEqual(original.manualBackup(), .saved)
+        let deleted = try resolve(nil)
+        let savedName = URLBackupTarget.name(deleted.lastPathComponent)
+        XCTAssertEqual(try snapshotName(resolve(savedName)), "Deleted checkpoint")
+        try files.removeItem(at: deleted)
+
+        let reopened = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
+        reopened.renameGroup(group, newName: "Replacement checkpoint")
+        XCTAssertEqual(reopened.manualBackup(), .saved)
+        let latest = try resolve(nil)
+        XCTAssertNotEqual(latest.lastPathComponent, deleted.lastPathComponent)
+        XCTAssertEqual(BackupRetention.TimedFile.publicationSequence(in: latest.lastPathComponent), 2)
+        XCTAssertEqual(BackupRetention.TimedFile.publicationSequence(in: deleted.lastPathComponent), 2)
+        XCTAssertFalse(files.fileExists(atPath: try resolve(savedName).path))
+        XCTAssertThrowsError(try snapshotName(resolve(savedName)))
+        XCTAssertEqual(try snapshotName(latest), "Replacement checkpoint")
+        XCTAssertEqual(try snapshotName(resolve(.name(latest.lastPathComponent))), "Replacement checkpoint")
+    }
+
+    func testFailedAtomicPublicationRemovesOnlyTheStagingFile() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let isolated = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
+        let staged = isolated.backupDirectory.appendingPathComponent(".staged")
+        try Data("checkpoint".utf8).write(to: staged)
+        // Exhausting the finite filename sequence must leave the last published file intact.
+        let lastName = "backup checkpoint-\(UInt64.max).json"
+        let last = isolated.backupDirectory.appendingPathComponent(lastName)
+        try Data("existing".utf8).write(to: last)
+        XCTAssertThrowsError(try isolated.publishStagedBackup(staged))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: isolated.backupDirectory.path), [lastName])
+        XCTAssertEqual(try Data(contentsOf: last), Data("existing".utf8))
+        try FileManager.default.removeItem(at: last)
+        // Missing stage fails the exclusive rename, a missing parent fails the lock.
+        XCTAssertThrowsError(try isolated.publishStagedBackup(staged))
+        XCTAssertThrowsError(try isolated.publishStagedBackup(staged.appendingPathComponent("missing")))
+    }
+
+    func testConfigurationChangesFlushLatestSettingsAndShortcutOnTermination() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let isolated = GroupStore(userDefaults: userDefaults, fileManager: files)
+        let group = try XCTUnwrap(isolated.groups.first)
+        let preferences = UserDefaults.standard
+        let initialHUD = preferences.object(forKey: "showHUD")
+        defer {
+            preferences.set(initialHUD, forKey: "showHUD")
+            KeyboardShortcuts.setShortcut(nil, for: group.shortcutName)
+        }
+        preferences.set(true, forKey: "showHUD")
+        isolated.configurationDidChange() // Establish the last automatic checkpoint.
+        let initial = try FileManager.default.contentsOfDirectory(atPath: isolated.backupDirectory.path)
+        XCTAssertEqual(initial.count, 1)
+        let shortcut = KeyboardShortcuts.Shortcut(.f19)
+        KeyboardShortcuts.setShortcut(shortcut, for: group.shortcutName)
+        isolated.configurationDidChange()
+        preferences.set(false, forKey: "showHUD")
+        isolated.configurationDidChange()
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: isolated.backupDirectory.path), initial)
+        NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: nil)
+        let final = try FileManager.default.contentsOfDirectory(atPath: isolated.backupDirectory.path)
+        let added = Set(final).subtracting(initial)
+        XCTAssertEqual(added.count, 1)
+        let payload = try Data(contentsOf: isolated.backupDirectory.appendingPathComponent(XCTUnwrap(added.first)))
+        let saved = try SettingsExport.validate(data: payload).get()
+        XCTAssertEqual(saved.settings?.showHUD, false)
+        XCTAssertEqual(saved.shortcuts?[group.id.uuidString], ShortcutData(shortcut))
     }
 
     func testManualBackupReturnsErrorWhenDirectoryCreationFails() {
@@ -764,17 +917,88 @@ final class GroupStoreTests: XCTestCase {
 
     // MARK: - Corrupt Data Recovery
 
-    func testCorruptDataFallsBackToDefaults() {
-        // Write corrupt data to the save key
-        userDefaults.set("not valid json data".data(using: .utf8), forKey: "ShortcutCycle.Groups")
+    func testUnreadableGroupsRemainRecoverableAcrossLaunchesUntilExplicitReset() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let good = AppGroup(name: "Recoverable Group")
+        let goodJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(good))
+        let original = try JSONSerialization.data(withJSONObject: [goodJSON, ["id": "broken"]])
+        userDefaults.set(original, forKey: "ShortcutCycle.Groups")
+        let damaged = GroupStore(userDefaults: userDefaults, saveDebounceInterval: 60, fileManager: files)
+        XCTAssertTrue(damaged.needsGroupRecovery)
+        XCTAssertTrue(damaged.groups.isEmpty)
+        XCTAssertNil(damaged.selectedGroupId)
+        let archive = try XCTUnwrap(damaged.recoveryFileURL)
+        XCTAssertEqual(try Data(contentsOf: archive), original)
+        XCTAssertFalse(archive.lastPathComponent.hasPrefix("backup "))
 
-        // Create a new store — it should recover gracefully with defaults
-        let corruptStore = GroupStore(userDefaults: userDefaults)
+        let existing = KeyboardShortcuts.Shortcut(.f19)
+        KeyboardShortcuts.setShortcut(existing, for: good.shortcutName)
+        defer { KeyboardShortcuts.setShortcut(nil, for: good.shortcutName) }
+        _ = damaged.addGroup(name: "Transient edit")
+        damaged.deleteGroup(good)
+        damaged.moveGroups(from: IndexSet(integer: 0), to: 1)
+        damaged.configurationDidChange()
+        NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: nil)
+        XCTAssertEqual(KeyboardShortcuts.getShortcut(for: good.shortcutName), existing)
+        XCTAssertThrowsError(try damaged.exportData())
+        guard case .error = damaged.manualBackup() else { return XCTFail("Recovery must block misleading backups") }
+        XCTAssertEqual(userDefaults.data(forKey: "ShortcutCycle.Groups"), original)
 
-        XCTAssertEqual(corruptStore.groups.count, 2)
-        XCTAssertEqual(corruptStore.groups.first?.name, "Browsers")
+        let reopened = GroupStore(userDefaults: userDefaults, saveDebounceInterval: 60, fileManager: files)
+        XCTAssertTrue(reopened.needsGroupRecovery)
+        XCTAssertEqual(reopened.recoveryFileURL, archive)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: reopened.backupDirectory.path).count, 1)
+        try FileManager.default.removeItem(at: archive)
+        try reopened.recoverWithDefaultGroups()
+        XCTAssertFalse(reopened.needsGroupRecovery)
+        XCTAssertEqual(try Data(contentsOf: archive), original)
+        let replacement = try XCTUnwrap(userDefaults.data(forKey: "ShortcutCycle.Groups"))
+        XCTAssertEqual(try JSONDecoder().decode([AppGroup].self, from: replacement).map(\.name), ["Browsers", "Chat"])
+        let initialIDs = reopened.groups.map(\.id)
+        try reopened.recoverWithDefaultGroups()
+        XCTAssertEqual(reopened.groups.map(\.id), initialIDs)
+    }
 
-        try? FileManager.default.removeItem(at: corruptStore.backupDirectory)
+    func testRecoveryRequiresPreservationBeforeReplacingGroupsOrShortcuts() throws {
+        let original = Data("unreadable".utf8)
+        userDefaults.set(original, forKey: "ShortcutCycle.Groups")
+        let damaged = GroupStore(userDefaults: userDefaults, fileManager: FailingCreateDirectoryFileManager())
+        XCTAssertNil(damaged.recoveryFileURL)
+        XCTAssertThrowsError(try damaged.recoverWithDefaultGroups())
+        let group = AppGroup(name: "From backup")
+        let payload = SettingsExport(groups: [group])
+        guard case .recoveryPreservationFailed = damaged.applyImport(payload, validatingShortcutsWith: { _, _ in
+            XCTFail("Shortcut writes cannot begin before preserving the primary preference")
+            return nil
+        }) else { return XCTFail("Expected failed preservation") }
+        XCTAssertTrue(damaged.needsGroupRecovery)
+        XCTAssertEqual(userDefaults.data(forKey: "ShortcutCycle.Groups"), original)
+        userDefaults.removeObject(forKey: "ShortcutCycle.Groups")
+        XCTAssertThrowsError(try damaged.recoverWithDefaultGroups())
+        XCTAssertTrue(damaged.needsGroupRecovery)
+    }
+
+    func testConfirmedImportRecoversNonDataPreferenceAndPreservesIt() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let original = ["legacy": "recoverable text"]
+        userDefaults.set(original, forKey: "ShortcutCycle.Groups")
+        let damaged = GroupStore(userDefaults: userDefaults, saveDebounceInterval: 60, fileManager: files)
+        let copy = try Data(contentsOf: XCTUnwrap(damaged.recoveryFileURL))
+        XCTAssertEqual(try PropertyListSerialization.propertyList(from: copy, options: [], format: nil) as? [String: String], original)
+
+        let group = AppGroup(name: "Restored")
+        let payload = SettingsExport(groups: [group], shortcuts: [group.id.uuidString: ShortcutData(KeyboardShortcuts.Shortcut(.f18))])
+        defer { KeyboardShortcuts.setShortcut(nil, for: group.shortcutName) }
+        XCTAssertEqual(damaged.applyImport(payload) { _, _ in .invalidShortcut }, .rejected(.invalidShortcut))
+        XCTAssertTrue(damaged.needsGroupRecovery)
+        XCTAssertEqual(userDefaults.dictionary(forKey: "ShortcutCycle.Groups") as? [String: String], original)
+        XCTAssertEqual(damaged.applyImport(payload) { _, _ in nil }, .applied)
+        XCTAssertFalse(damaged.needsGroupRecovery)
+        XCTAssertEqual(damaged.groups.map(\.name), ["Restored"])
+        let persisted = try XCTUnwrap(userDefaults.data(forKey: "ShortcutCycle.Groups"))
+        XCTAssertEqual(try JSONDecoder().decode([AppGroup].self, from: persisted).map(\.id), [group.id])
     }
 
     // MARK: - Apply Import
@@ -1227,9 +1451,6 @@ final class GroupStoreTests: XCTestCase {
         // First change triggers immediate backup
         _ = freshStore.addGroup(name: "First")
 
-        // Wait to ensure different backup timestamp (filenames use second precision)
-        Thread.sleep(forTimeInterval: 1.1)
-
         // Second change within debounce window leaves backup pending
         _ = freshStore.addGroup(name: "Second")
 
@@ -1250,24 +1471,20 @@ final class GroupStoreTests: XCTestCase {
 
     // MARK: - contentEqual decode-failure fallback
 
-    func testContentEqualFallbackOnInvalidJSON() {
-        let freshDefaults = UserDefaults(suiteName: "TestContentEqual")!
-        freshDefaults.removePersistentDomain(forName: "TestContentEqual")
-        let freshStore = GroupStore(userDefaults: freshDefaults)
-        defer {
-            try? FileManager.default.removeItem(at: freshStore.backupDirectory)
-            freshDefaults.removePersistentDomain(forName: "TestContentEqual")
-        }
-
-        // Write a non-JSON file that looks like a backup
-        let fakeBackup = freshStore.backupDirectory.appendingPathComponent("backup 9999-12-31 23-59-59.json")
-        try? "not json".data(using: .utf8)!.write(to: fakeBackup)
-
-        // manualBackup calls contentEqual which will fail to decode the fake file
-        // and fall back to raw data comparison (a != b), so it should save a new backup
-        _ = freshStore.addGroup(name: "Test")
-        let result = freshStore.manualBackup()
-        XCTAssertEqual(result, .saved)
+    func testContentEqualFallbackOnInvalidJSON() throws {
+        let files = IsolatedAppSupportFileManager()
+        defer { try? FileManager.default.removeItem(at: files.appSupportURL) }
+        let freshStore = GroupStore(userDefaults: userDefaults, fileManager: files, autoBackupEnabled: false)
+        let damaged = freshStore.backupDirectory.appendingPathComponent("backup 2026-01-01 00-00-00.json")
+        let original = Data("not json".utf8)
+        try original.write(to: damaged)
+        XCTAssertEqual(freshStore.manualBackup(), .saved)
+        let history = URLCommandFileValidation.sortedBackupFiles(in: freshStore.backupDirectory)
+        XCTAssertEqual(history.count, 2)
+        XCTAssertEqual(try Data(contentsOf: damaged), original)
+        let latest = try XCTUnwrap(history.first)
+        let saved = try SettingsExport.validate(data: Data(contentsOf: latest)).get()
+        XCTAssertEqual(saved.groups.map(\.id), freshStore.groups.map(\.id))
     }
 
     // MARK: - Cleanup old backups
