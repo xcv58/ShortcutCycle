@@ -49,7 +49,7 @@ struct AppSwitcherHUDView: View {
     let apps: [HUDAppItem]
     let activeAppId: String
     let shortcutString: String?
-    var onSelect: ((String) -> Void)? = nil
+    var onSelect: (@MainActor (String) -> Void)? = nil
     
     @AppStorage("showShortcutInHUD") private var showShortcutInHUD = true
     @AppStorage("appTheme") private var appTheme: AppTheme = .system
@@ -78,7 +78,7 @@ struct HUDContentView: View {
     let apps: [HUDAppItem]
     let activeAppId: String
     let shortcutString: String?
-    var onSelect: ((String) -> Void)? = nil
+    var onSelect: (@MainActor (String) -> Void)? = nil
 
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -173,19 +173,16 @@ struct HUDContentView: View {
         })
     }
 
-    @ViewBuilder
     private func hudButton(for app: HUDAppItem) -> some View {
-        if let icon = app.icon {
-            HUDAppButton(
-                app: app,
-                icon: icon,
-                isActive: app.id == activeAppId,
-                onSelect: onSelect
-            )
-            .id(app.id)
-        }
+        HUDAppButton(
+            app: app,
+            icon: app.icon,
+            isActive: app.id == activeAppId,
+            onSelect: onSelect
+        )
+        .id(app.id)
     }
-    
+
     private func scrollToActive(proxy: ScrollViewProxy, animated: Bool, anchor: UnitPoint?) {
         if animated {
             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
@@ -199,9 +196,9 @@ struct HUDContentView: View {
 
 struct HUDAppButton: View {
     let app: HUDAppItem
-    let icon: NSImage
+    let icon: NSImage?
     let isActive: Bool
-    var onSelect: ((String) -> Void)?
+    var onSelect: (@MainActor (String) -> Void)?
 
     @State private var isHovering = false
 
@@ -313,7 +310,7 @@ final class HUDAppKitHoverView: NSView {
 }
 
 struct HUDItemView: View {
-    let icon: NSImage
+    let icon: NSImage?
     let isActive: Bool
     let isRunning: Bool
     let isHovering: Bool
@@ -321,8 +318,13 @@ struct HUDItemView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
+    private var appImage: Image {
+        if let icon { return Image(nsImage: icon) }
+        return Image(systemName: "app")
+    }
+
     var body: some View {
-        Image(nsImage: icon)
+        appImage
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: size, height: size)

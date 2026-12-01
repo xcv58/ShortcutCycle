@@ -95,6 +95,50 @@ final class AppSwitcherTests: XCTestCase {
         return (store, group)
     }
 
+    func testRunningOnlySingletonLeavesBlindCycleReadyForNewlyRunningApp() throws {
+        UserDefaults.standard.set(false, forKey: "showHUD")
+        let suite = "ChangingRunningApps-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = GroupStore(userDefaults: defaults, autoBackupEnabled: false)
+        let items = ["a", "b", "c"].map {
+            HUDAppItem(bundleId: "test.shortcutcycle.\(UUID()).\($0)", pid: 1, name: $0)
+        }
+        let a = items[0], b = items[1], c = items[2]
+        var group = AppGroup(name: "Running only", apps: items.map { AppItem(bundleIdentifier: $0.bundleId, name: $0.name) })
+        group.lastActiveAppBundleId = c.id
+        store.groups = [group]
+        switcher.cycle(in: store.groups[0], items: [a, c], store: store, frontmostAppId: "outside")
+        XCTAssertEqual(store.groups[0].lastActiveAppBundleId, c.id)
+        switcher.cycle(in: store.groups[0], items: [a], store: store, frontmostAppId: "outside")
+        XCTAssertEqual(store.groups[0].lastActiveAppBundleId, a.id)
+        switcher.cycle(in: store.groups[0], items: [a, b, c], store: store, frontmostAppId: a.id)
+        XCTAssertEqual(store.groups[0].lastActiveAppBundleId, b.id)
+    }
+
+    func testBlindCycleContinuesFromActuallyLaunchedItemWhileFocusCatchesUp() throws {
+        UserDefaults.standard.set(false, forKey: "showHUD")
+        let suite = "AllAppsStopped-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = GroupStore(userDefaults: defaults, autoBackupEnabled: false)
+        let stopped = ["a", "b", "c"].map { HUDAppItem(bundleId: "test.shortcutcycle.\(UUID()).\($0)", name: $0, icon: nil) }
+        let running = stopped.map { HUDAppItem(bundleId: $0.bundleId, pid: 1, name: $0.name) }
+        var group = AppGroup(name: "Open if needed", apps: stopped.map { AppItem(bundleIdentifier: $0.bundleId, name: $0.name) }, openAppIfNeeded: true)
+        group.lastActiveAppBundleId = stopped[2].id
+        store.groups = [group]
+        defer { LaunchOverlayManager.shared.dismiss() }
+
+        switcher.cycle(in: store.groups[0], items: stopped, store: store, frontmostAppId: "outside")
+        XCTAssertEqual(store.groups[0].lastActiveAppBundleId, stopped[0].id)
+        switcher.cycle(in: store.groups[0], items: [running[0], stopped[1], stopped[2]], store: store, frontmostAppId: "outside")
+        XCTAssertEqual(store.groups[0].lastActiveAppBundleId, stopped[1].id)
+        switcher.cycle(in: store.groups[0], items: [running[1], running[0], stopped[2]], store: store, frontmostAppId: "outside")
+        XCTAssertEqual(store.groups[0].lastActiveAppBundleId, stopped[2].id)
+        switcher.cycle(in: store.groups[0], items: running.reversed(), store: store, frontmostAppId: "outside")
+        XCTAssertEqual(store.groups[0].lastActiveAppBundleId, running[0].id)
+    }
+
     func testAppSwitchDoesNotHideTheMenuBarApp() throws {
         guard let app = NSApp else {
             throw XCTSkip("Requires a hosted NSApplication to verify hidden-state behavior")

@@ -1164,6 +1164,30 @@ final class AppCyclingLogicTests: XCTestCase {
         XCTAssertEqual(result.nextState?.lastSelectedId, "A")
     }
 
+    func testCycleSession_MissingSelectionAndNoSurvivingEntriesRestartsAtFallback() {
+        let now = Date()
+        let groupId = UUID()
+        let previous = CycleSessionState(
+            groupId: groupId, cycleOrder: ["A", "B"], lastSelectedId: "C", updatedAt: now
+        )
+        let replacement = ["X::12", "Y::34"]
+        let restarted = CycleSessionLogic.nextId(
+            state: previous, groupId: groupId, currentItemIds: replacement,
+            fallbackNextId: "Y::34", isHUDVisible: false,
+            now: now.addingTimeInterval(0.1), timeout: 1.2
+        )
+        XCTAssertEqual(restarted.nextId, "Y::34")
+        XCTAssertEqual(restarted.nextState?.cycleOrder, replacement)
+        XCTAssertEqual(restarted.nextState?.lastSelectedId, "Y::34")
+
+        let following = CycleSessionLogic.nextId(
+            state: restarted.nextState, groupId: groupId, currentItemIds: replacement,
+            fallbackNextId: "Y::34", isHUDVisible: false,
+            now: now.addingTimeInterval(0.2), timeout: 1.2
+        )
+        XCTAssertEqual(following.nextId, "X::12")
+    }
+
     func testCycleSession_SingleItemRemainsStable() {
         let groupId = UUID()
         let now = Date()

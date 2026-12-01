@@ -129,6 +129,14 @@ class AppSwitcher: @preconcurrency ObservableObject {
             hud.cancelSession()
             // In open-if-needed mode, MRU may put another app first.
             let item = items.first ?? HUDAppItem(bundleId: firstApp.bundleIdentifier, name: firstApp.name, icon: getIcon(for: firstApp))
+            if !showHUD && group.shouldOpenAppIfNeeded {
+                cycleSessionState = CycleSessionState(
+                    groupId: group.id, cycleOrder: items.map(\.id),
+                    lastSelectedId: item.id, updatedAt: Date()
+                )
+            } else {
+                cycleSessionState = nil
+            }
             if group.shouldOpenAppIfNeeded {
                 activateOrLaunch(bundleId: item.bundleId, pid: item.pid)
             } else {
@@ -140,7 +148,9 @@ class AppSwitcher: @preconcurrency ObservableObject {
             return
         }
 
-        if !group.shouldOpenAppIfNeeded, items.count == 1, let item = items.first {
+        let isRunningOnlyToggle = !group.shouldOpenAppIfNeeded && items.count == 1
+        if isRunningOnlyToggle, let item = items.first {
+            cycleSessionState = nil
             let apps = NSRunningApplication.runningApplications(withBundleIdentifier: item.bundleId)
             if let app = apps.first(where: { item.pid == nil || $0.processIdentifier == item.pid }), isRunningAppActive(app) {
                 hud.cancelSession()
@@ -163,7 +173,7 @@ class AppSwitcher: @preconcurrency ObservableObject {
             isHUDVisible: hud.isSessionActive,
             prioritizeFrontmost: prioritizeFrontmost
         )
-        let selectedId = resolveSessionNextAppId(groupId: group.id, itemIds: ids, fallbackNextId: nextId, isHUDVisible: hud.isSessionActive)
+        let selectedId = resolveSessionNextAppId(groupId: group.id, itemIds: ids, fallbackNextId: nextId, useSession: !showHUD && !isRunningOnlyToggle, isHUDVisible: hud.isSessionActive)
         let liveItemIds = Set(ids)
         let finalize: (String) -> Void = { [weak store] id in
             guard let item = items.first(where: { $0.id == id }), let store else { return }
@@ -186,14 +196,13 @@ class AppSwitcher: @preconcurrency ObservableObject {
 
     // MARK: - Helpers
 
-    private func resolveSessionNextAppId(groupId: UUID, itemIds: [String], fallbackNextId: String, isHUDVisible: Bool) -> String {
-        let shouldUseSession = !UserDefaults.standard.bool(forKey: "showHUD")
+    private func resolveSessionNextAppId(groupId: UUID, itemIds: [String], fallbackNextId: String, useSession: Bool, isHUDVisible: Bool) -> String {
         let result = CycleSessionLogic.nextId(
             state: cycleSessionState,
             groupId: groupId,
             currentItemIds: itemIds,
             fallbackNextId: fallbackNextId,
-            useSession: shouldUseSession,
+            useSession: useSession,
             isHUDVisible: isHUDVisible,
             now: Date(),
             timeout: cycleSessionTimeout

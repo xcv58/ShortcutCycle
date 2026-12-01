@@ -257,7 +257,7 @@ final class GroupEditViewTests: XCTestCase {
         let icon = NSImage(size: NSSize(width: 32, height: 32))
         let apps = [
             HUDAppItem(id: "com.test.calendar", name: "Calendar", icon: icon, isRunning: true),
-            HUDAppItem(id: "com.test.mail", name: "Mail", icon: icon, isRunning: true)
+            HUDAppItem(id: "com.test.mail", name: "Mail", icon: nil, isRunning: true)
         ]
         let hostingView = hostFittingView(
             AnyView(
@@ -278,13 +278,21 @@ final class GroupEditViewTests: XCTestCase {
         XCTAssertEqual(leftMargin, rightMargin, accuracy: 1.0)
     }
 
-    func testGridHUDKeepsScrollViewForLargerAppGroups() {
+    func testGridHUDKeepsSelectableAccessibleCellsForAppsWithoutIcons() async throws {
+        let app = NSApplication.shared
+        let key = "AXEnhancedUserInterface" as NSString
+        let read = NSSelectorFromString("accessibilityAttributeValue:")
+        let write = NSSelectorFromString("accessibilitySetValue:forAttribute:")
+        let previous = app.perform(read, with: key)?.takeUnretainedValue() as? NSNumber
+        _ = app.perform(write, with: NSNumber(value: true), with: key)
+        defer { _ = app.perform(write, with: previous ?? NSNumber(value: false), with: key) }
+
         let icon = NSImage(size: NSSize(width: 32, height: 32))
         let apps = (0..<6).map { index in
             HUDAppItem(
                 id: "com.test.grid.\(index)",
                 name: "Grid \(index)",
-                icon: icon,
+                icon: index == 0 ? nil : icon,
                 isRunning: true
             )
         }
@@ -299,6 +307,28 @@ final class GroupEditViewTests: XCTestCase {
         )
 
         XCTAssertNotNil(findSubview(ofType: NSScrollView.self, in: hostingView))
+        let cells = findSubviews(ofType: HUDAppKitHoverView.self, in: hostingView)
+        XCTAssertEqual(cells.count, apps.count, "Apps without icons still occupy their keyboard navigation slots")
+
+        window?.setFrameOrigin(NSPoint(x: -20000, y: -20000))
+        window?.orderBack(nil)
+        func attribute(_ node: NSObject, _ name: String) -> AnyObject? {
+            let selector = NSSelectorFromString(name)
+            guard node.responds(to: selector) else { return nil }
+            return node.perform(selector)?.takeUnretainedValue()
+        }
+        func buttonLabels(_ node: NSObject) -> [String] {
+            if attribute(node, "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue,
+               let label = attribute(node, "accessibilityLabel") as? String {
+                return [label]
+            }
+            let children = attribute(node, "accessibilityChildren") as? [NSObject] ?? []
+            return children.flatMap(buttonLabels)
+        }
+        for _ in 0..<40 where buttonLabels(hostingView).count < apps.count {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        XCTAssertEqual(Set(buttonLabels(hostingView)), Set(apps.map(\.name)))
     }
 
     func testRunningAppCandidatesDoNotRefreshForPureReorder() throws {

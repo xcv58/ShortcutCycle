@@ -363,13 +363,13 @@ public enum CycleSessionLogic {
         if let state = state,
            state.groupId == groupId,
            now.timeIntervalSince(state.updatedAt) <= timeout,
-           let continuedId = continuedIdFromSession(state: state, currentItemIds: currentItemIds) {
+           let next = continuedSelection(state: state, currentItemIds: currentItemIds) {
             return (
-                continuedId,
+                next.currentId,
                 CycleSessionState(
                     groupId: groupId,
                     cycleOrder: state.cycleOrder,
-                    lastSelectedId: continuedId,
+                    lastSelectedId: next.originalId,
                     updatedAt: now
                 )
             )
@@ -387,8 +387,17 @@ public enum CycleSessionLogic {
         )
     }
 
-    private static func continuedIdFromSession(state: CycleSessionState, currentItemIds: [String]) -> String? {
-        let available = Set(currentItemIds)
+    private static func continuedSelection(state: CycleSessionState, currentItemIds: [String]) -> (originalId: String, currentId: String)? {
+        // A stopped app's session entry is its bundle ID. Once it launches,
+        // keep its original slot and activate the now-running PID.
+        var available: [String: String] = [:]
+        for id in currentItemIds {
+            available[id] = id
+            if let separator = id.range(of: "::") {
+                let bundleId = String(id[..<separator.lowerBound])
+                if available[bundleId] == nil { available[bundleId] = id }
+            }
+        }
         let order = state.cycleOrder
         guard !order.isEmpty else { return nil }
 
@@ -396,8 +405,8 @@ public enum CycleSessionLogic {
             for step in 1...order.count {
                 let index = (lastIndex + step) % order.count
                 let candidate = order[index]
-                if available.contains(candidate) {
-                    return candidate
+                if let currentId = available[candidate] {
+                    return (candidate, currentId)
                 }
             }
             return nil
@@ -405,6 +414,9 @@ public enum CycleSessionLogic {
 
         // Last selected item no longer exists in session order; pick first available
         // in that original order to preserve predictable progression.
-        return order.first(where: { available.contains($0) })
+        for candidate in order {
+            if let currentId = available[candidate] { return (candidate, currentId) }
+        }
+        return nil
     }
 }

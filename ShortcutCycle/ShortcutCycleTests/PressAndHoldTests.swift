@@ -314,14 +314,16 @@ final class PressAndHoldTests: XCTestCase {
         XCTAssertTrue(revealed)
         XCTAssertNil(store.groups[0].lastActiveAppBundleId)
         let hosting = try XCTUnwrap(window?.contentView as? NSHostingView<AppSwitcherHUDView>)
-        try XCTUnwrap(hosting.rootView.onSelect)("c")
-        let clicked = await eventually { !self.manager.isSessionActive }
-        XCTAssertTrue(clicked)
+        let click = try XCTUnwrap(hosting.rootView.onSelect)
+        click("c")
+        manager.handleShortcutKeyUp(for: first.id)
+        XCTAssertFalse(manager.isSessionActive)
         XCTAssertEqual(activated, ["c"])
         XCTAssertEqual(store.groups[0].lastActiveAppBundleId, "c")
         XCTAssertEqual(store.groups[0].mruOrder?.first, "c")
 
         switcher.cycle(in: other, items: items, store: store, frontmostAppId: "outside")
+        click("b") // A retained callback from the previous window no longer owns the HUD.
         XCTAssertEqual(manager.currentSelectedAppId, "a")
         switcher.cycle(in: store.groups[0], items: items, store: store, frontmostAppId: "a")
         XCTAssertEqual(manager.currentSelectedAppId, "c")

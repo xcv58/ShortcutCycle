@@ -356,9 +356,11 @@ class HUDManager: @preconcurrency ObservableObject {
         var hudView = AppSwitcherHUDView(apps: items, activeAppId: activeAppId, shortcutString: self.currentShortcut)
 
         // Handle selection from UI (click)
-        hudView.onSelect = sessionCallback { manager, selectedId in
-            manager.pendingActiveAppId = selectedId
-            manager.hide()
+        let generation = sessionGeneration
+        hudView.onSelect = { [weak self] selectedId in
+            guard let self, self.sessionGeneration == generation else { return }
+            self.pendingActiveAppId = selectedId
+            self.hide()
         }
 
         let hostingView: NSHostingView<AppSwitcherHUDView>
