@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'docs/**'
+      - 'marketing/screenshots/1.11/capture-report.json'
       - 'scripts/optimize_images.py'
       - 'scripts/test_website.cjs'
       - 'ShortcutCycle/ShortcutCycle/Resources/**'
@@ -12,6 +13,7 @@ on:
     branches: [master]
     paths:
       - 'docs/**'
+      - 'marketing/screenshots/1.11/capture-report.json'
       - 'scripts/optimize_images.py'
       - 'scripts/test_website.cjs'
       - 'ShortcutCycle/ShortcutCycle/Resources/**'
@@ -25,5 +27,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check translations and appearance preferences
+      - name: Check gallery assets, translations, and appearance preferences
         run: node --test scripts/test_website.cjs

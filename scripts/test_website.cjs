@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -13,8 +14,7 @@ const pages = Object.fromEntries(['index.html', 'privacy/index.html', 'support/i
 const locales = Object.fromEntries(Object.keys(preferences.languages).map(language => [language,
     JSON.parse(fs.readFileSync(path.join(localesPath, `${language}.json`), 'utf8'))]));
 
-function webpWidth(file) {
-    const bytes = fs.readFileSync(file);
+function webpWidth(bytes, file) {
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF', file);
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', file);
     switch (bytes.toString('ascii', 12, 16)) {
@@ -31,9 +31,22 @@ function webpWidth(file) {
     }
 }
 
+function assertGalleryAsset(source, width, bytes, optimizerOutputs, nativeImages) {
+    const filename = path.basename(source);
+    if (!optimizerOutputs.has(filename)) {
+        const capture = nativeImages[filename];
+        assert.ok(capture, `${source} is missing from the optimizer and native capture report`);
+        assert.equal(createHash('sha256').update(bytes).digest('hex'), capture.sha256,
+            `${source} does not match the native capture report`);
+    }
+    assert.equal(webpWidth(bytes, source), width, source);
+}
+
 test('gallery screenshots have real responsive assets and alternative text', () => {
-    const outputs = new Set(JSON.parse(execFileSync('python3',
+    const optimizerOutputs = new Set(JSON.parse(execFileSync('python3',
         [path.join(root, 'scripts/optimize_images.py'), '--list-output'], { encoding: 'utf8' })));
+    const captureReport = path.join(root, 'marketing/screenshots/1.11/capture-report.json');
+    const nativeImages = JSON.parse(fs.readFileSync(captureReport, 'utf8')).web_images;
     const gallery = [...pages['index.html'].matchAll(/<a\b(?=[^>]*\bdata-gallery="screenshots")[^>]*>[\s\S]*?<\/a>/g)];
     assert.ok(gallery.length > 0, 'no gallery items found');
     for (const [item] of gallery) {
@@ -47,14 +60,29 @@ test('gallery screenshots have real responsive assets and alternative text', () 
             const sources = sourceSet.split(',').map(entry => entry.trim().split(/\s+/));
             assert.deepEqual(sources.map(([, size]) => size), ['900w', '1800w']);
             for (const [source, width] of sources) {
-                assert.ok(outputs.has(path.basename(source)), `${source} is missing from the image generator`);
-                assert.equal(webpWidth(path.join(root, 'docs', source)), parseInt(width, 10), source);
+                const bytes = fs.readFileSync(path.join(root, 'docs', source));
+                assertGalleryAsset(source, parseInt(width, 10), bytes, optimizerOutputs, nativeImages);
             }
         }
         for (const [, source] of item.matchAll(/\s(?:src|href|data-(?:light|dark)-(?:src|href))="(assets\/images\/[^"]+)"/g)) {
             assert.ok(fs.statSync(path.join(root, 'docs', source)).isFile(), source);
         }
     }
+});
+
+test('a native-only gallery asset must match its capture report', () => {
+    const source = 'assets/images/hud-light-small.webp';
+    const bytes = fs.readFileSync(path.join(root, 'docs', source));
+    const nativeImages = {
+        [path.basename(source)]: { sha256: createHash('sha256').update(bytes).digest('hex') },
+    };
+    const optimizerOutputs = new Set();
+    assertGalleryAsset(source, 900, bytes, optimizerOutputs, nativeImages);
+    assert.throws(() => assertGalleryAsset(source, 900, bytes, optimizerOutputs, {}),
+        /missing from the optimizer and native capture report/);
+    const differentImage = fs.readFileSync(path.join(root, 'docs/assets/images/hud-dark-small.webp'));
+    assert.throws(() => assertGalleryAsset(source, 900, differentImage, optimizerOutputs, nativeImages),
+        /does not match the native capture report/);
 });
 
 test('website languages match the app resources exactly', () => {
