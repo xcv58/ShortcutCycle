@@ -13,7 +13,12 @@ Cycle apps by group, instantly.
 Stop endlessly tabbing. Group your apps by context—Web, Code, Social—and cycle through them with dedicated hotkeys. Build muscle memory and flow.
 
 ## What's New (1.13)
-This maintenance update keeps ShortcutCycle current for App Store distribution. It contains no user-facing changes from version 1.12.
+ShortcutCycle 1.13 makes app switching more reliable and helps you recover your setup when something goes wrong.
+
+- Switch more reliably when pressing shortcuts quickly or cycling between browser profiles. Arrow keys follow the layout of the switcher grid.
+- Browse and compare backups with less waiting. If saved groups can’t be read, ShortcutCycle offers to restore them from a backup.
+- Backups now capture changes to group shortcuts and preferences more reliably. Settings imports catch conflicting shortcut assignments before applying changes.
+- Settings better reflects group renames and the current Launch at Login status. VoiceOver can read the shortcut assigned in the recorder.
 
 ## App Icon
 `ShortcutCycle/ShortcutCycle/Assets.xcassets/AppIcon.appiconset/1024.png`
