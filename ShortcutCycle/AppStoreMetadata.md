@@ -143,9 +143,7 @@ Preferred workflow:
 python3 scripts/generate_screenshots.py
 ```
 
-Implementation details and fixture rules live in:
-
-- `planning/screenshot-automation.md`
+Capture scenes and fixture data are defined in the [screenshot sources](ShortcutCycle/Screenshot/).
 
 The older manual Hammerspoon-based process is no longer the primary path.
 
