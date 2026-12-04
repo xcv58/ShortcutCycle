@@ -538,11 +538,15 @@ backToTopBtn.addEventListener('click', () => {
 
 // Direct media links also work before the player is initialized.
 const videoPreviews = document.querySelectorAll('[data-video-preview]');
+let latestPlayback;
 videoPreviews.forEach((preview) => {
     const video = preview.querySelector('video');
     const link = preview.querySelector('a');
     const poster = preview.querySelector('.video-preview-poster');
-    let pendingPlay;
+    video.addEventListener('play', () => {
+        // A different clip can also be started from its native controls.
+        if (latestPlayback?.video !== video) latestPlayback = null;
+    });
     video.addEventListener('playing', () => {
         if (document.activeElement === link) video.focus({ preventScroll: true });
         if (poster) poster.hidden = true;
@@ -556,12 +560,12 @@ videoPreviews.forEach((preview) => {
             video.src = link.href;
         }
         video.controls = true;
-        const attempt = video.play();
-        pendingPlay = attempt;
+        const playback = { video };
+        latestPlayback = playback;
         try {
-            await attempt;
+            await video.play();
         } catch (error) {
-            if (pendingPlay === attempt && error.name !== 'AbortError') location.assign(link.href);
+            if (latestPlayback === playback && error.name !== 'AbortError') location.assign(link.href);
         }
     });
 });
