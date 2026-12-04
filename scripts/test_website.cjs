@@ -71,17 +71,18 @@ test('gallery screenshots have real responsive assets and alternative text', () 
 });
 
 test('a native-only gallery asset must match its capture report', () => {
-    const source = 'assets/images/hud-light-small.webp';
-    const bytes = fs.readFileSync(path.join(root, 'docs', source));
+    const source = 'assets/images/native-fixture.webp';
+    // These lossless 1×1 WebPs have different pixel colors.
+    const bytes = Buffer.from('UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ/Y/+ByKi/wEA', 'base64');
+    const differentImage = Buffer.from('UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ0f/+ByKi/wEA', 'base64');
     const nativeImages = {
         [path.basename(source)]: { sha256: createHash('sha256').update(bytes).digest('hex') },
     };
     const optimizerOutputs = new Set();
-    assertGalleryAsset(source, 900, bytes, optimizerOutputs, nativeImages);
-    assert.throws(() => assertGalleryAsset(source, 900, bytes, optimizerOutputs, {}),
+    assertGalleryAsset(source, 1, bytes, optimizerOutputs, nativeImages);
+    assert.throws(() => assertGalleryAsset(source, 1, bytes, optimizerOutputs, {}),
         /missing from the optimizer and native capture report/);
-    const differentImage = fs.readFileSync(path.join(root, 'docs/assets/images/hud-dark-small.webp'));
-    assert.throws(() => assertGalleryAsset(source, 900, differentImage, optimizerOutputs, nativeImages),
+    assert.throws(() => assertGalleryAsset(source, 1, differentImage, optimizerOutputs, nativeImages),
         /does not match the native capture report/);
 });
 
