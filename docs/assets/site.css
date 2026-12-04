@@ -1596,8 +1596,30 @@ header [hidden] { display: none !important; }
 .site-header[data-header-measuring] .desktop-controls a,
 .site-header[data-header-measuring] .desktop-controls .nav-links { white-space: nowrap; flex-wrap: nowrap; }
 
-@media (max-width: 900px) and (scripting: enabled) {
-    .site-header:not([data-header-compact]) .mobile-panel { display: none; }
+/* Native disclosure stays usable while the menu controller is unavailable. */
+.navigation-fallback { display: none; }
+@supports selector(:has(*)) {
+  @media (max-width: 900px) {
+    .site-header:not([data-header-compact]) > .navigation-fallback { display: block; grid-column: 2; grid-row: 1; margin: 0; padding: 0; border: 0; background: transparent; }
+    .site-header:not([data-header-compact]) > .navigation-fallback > summary {
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      width: 44px;
+      height: 44px;
+      min-height: 44px;
+      padding: 0;
+      list-style: none;
+      color: var(--text-primary, currentColor);
+      border: 1px solid var(--border, currentColor);
+      border-radius: 12px;
+      background: var(--surface, transparent);
+      cursor: pointer;
+    }
+    .navigation-fallback > summary::after { content: none; }
+    .navigation-fallback > summary::-webkit-details-marker { display: none; }
+    .site-header:not([data-header-compact]):has(> .navigation-fallback:not([open])) > .mobile-panel { display: none; }
+  }
 }
 
 .video-preview {
@@ -1605,12 +1627,15 @@ header [hidden] { display: none !important; }
     aspect-ratio: 16 / 9;
     background: #10141d;
 }
-.video-preview video {
+.video-preview video,
+.video-preview-poster {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
 }
+.video-preview-poster { object-fit: contain; pointer-events: none; }
+.video-preview-poster[hidden] { display: none; }
 .video-preview-play {
     position: absolute;
     inset: 50% auto auto 50%;

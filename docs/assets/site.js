@@ -538,19 +538,10 @@ backToTopBtn.addEventListener('click', () => {
 
 // Direct media links also work before the player is initialized.
 const videoPreviews = document.querySelectorAll('[data-video-preview]');
-const posterObserver = new IntersectionObserver((entries, observer) => {
-    entries.forEach(({ target, isIntersecting }) => {
-        if (isIntersecting) {
-            target.poster = target.dataset.poster;
-            observer.unobserve(target);
-        }
-    });
-}, { rootMargin: '240px 0px' });
-
 videoPreviews.forEach((preview) => {
     const video = preview.querySelector('video');
     const link = preview.querySelector('a');
-    if (video.dataset.poster) posterObserver.observe(video);
+    const poster = preview.querySelector('.video-preview-poster');
     link.addEventListener('click', async (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
         event.preventDefault();
@@ -559,6 +550,7 @@ videoPreviews.forEach((preview) => {
         try {
             await video.play();
             if (document.activeElement === link) video.focus({ preventScroll: true });
+            if (poster) poster.hidden = true;
             link.hidden = true;
         } catch {
             location.assign(link.href);

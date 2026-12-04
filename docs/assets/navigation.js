@@ -52,9 +52,14 @@
         }
     }
 
+    function open() {
+        panel.hidden = false;
+        control.setAttribute('aria-expanded', 'true');
+    }
+
     control.addEventListener('click', () => {
-        panel.hidden = !panel.hidden;
-        control.setAttribute('aria-expanded', String(!panel.hidden));
+        if (panel.hidden) open();
+        else close();
     }, options);
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape' && !panel.hidden) {
@@ -103,7 +108,14 @@
     document.addEventListener('language-updated', scheduleSync);
     window.addEventListener('popstate', sync, options);
     window.addEventListener('pageshow', event => { if (event.persisted) sync(true); }, options);
+    const fallback = header.querySelector('.navigation-fallback');
+    const initialFocus = document.activeElement;
     sync();
+    if (compactLayout && fallback?.open) {
+        open();
+        if (panel.contains(initialFocus)) initialFocus.focus({ preventScroll: true });
+    }
+    if (compactLayout && fallback?.contains(initialFocus)) control.focus({ preventScroll: true });
 
     return () => {
         listeners.abort();

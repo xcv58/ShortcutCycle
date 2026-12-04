@@ -140,6 +140,7 @@
                         <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"></path>
                     </svg>
                 </button>
+            <details class="navigation-fallback"><summary aria-label="Main navigation" aria-controls="mobile-navigation" data-i18n-aria-label="nav.mainLabel"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></summary></details>
             <div class="mobile-panel" id="mobile-navigation">
                 <nav class="nav-links mobile-nav" role="navigation" aria-label="Main navigation"
                     data-i18n-aria-label="nav.mainLabel">
@@ -528,7 +529,8 @@
                 <div class="video-grid">
                     <div class="video-card">
                         <div class="video-preview" data-video-preview>
-                            <video playsinline preload="none" data-poster="assets/images/poster-1.webp" aria-label="Quick App Switching" data-i18n-aria-label="videos.quick.title"><span data-i18n="videos.unsupported">Your browser does not support the video tag.</span></video>
+                            <img class="video-preview-poster" width="960" height="540" src="assets/images/poster-1.webp" alt="" loading="lazy">
+                            <video playsinline preload="none" aria-label="Quick App Switching" data-i18n-aria-label="videos.quick.title"><span data-i18n="videos.unsupported">Your browser does not support the video tag.</span></video>
                             <a class="video-preview-play" href="assets/videos/1.mp4?v=20260525-shortcut-lead" aria-label="Quick App Switching" data-i18n-aria-label="videos.quick.title">
                                 <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
                             </a>
@@ -538,7 +540,8 @@
                     </div>
                     <div class="video-card">
                         <div class="video-preview" data-video-preview>
-                            <video playsinline preload="none" data-poster="assets/images/poster-2.webp" aria-label="Preview your next app" data-i18n-aria-label="videos.hud.title"><span data-i18n="videos.unsupported">Your browser does not support the video tag.</span></video>
+                            <img class="video-preview-poster" width="960" height="540" src="assets/images/poster-2.webp" alt="" loading="lazy">
+                            <video playsinline preload="none" aria-label="Preview your next app" data-i18n-aria-label="videos.hud.title"><span data-i18n="videos.unsupported">Your browser does not support the video tag.</span></video>
                             <a class="video-preview-play" href="assets/videos/2.mp4?v=20260525-shortcut-lead" aria-label="Preview your next app" data-i18n-aria-label="videos.hud.title">
                                 <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
                             </a>
@@ -548,7 +551,8 @@
                     </div>
                     <div class="video-card">
                         <div class="video-preview" data-video-preview>
-                            <video playsinline preload="none" data-poster="assets/images/poster-3.webp" aria-label="Easy Configuration" data-i18n-aria-label="videos.config.title"><span data-i18n="videos.unsupported">Your browser does not support the video tag.</span></video>
+                            <img class="video-preview-poster" width="960" height="540" src="assets/images/poster-3.webp" alt="" loading="lazy">
+                            <video playsinline preload="none" aria-label="Easy Configuration" data-i18n-aria-label="videos.config.title"><span data-i18n="videos.unsupported">Your browser does not support the video tag.</span></video>
                             <a class="video-preview-play" href="assets/videos/3.mp4?v=20260525-shortcut-lead" aria-label="Easy Configuration" data-i18n-aria-label="videos.config.title">
                                 <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
                             </a>
