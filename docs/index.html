@@ -217,11 +217,12 @@
                     </div>
 
                     <div class="hero-video-container">
-                        <video autoplay loop muted playsinline preload="metadata" poster="assets/images/poster-1.webp"
-                            aria-label="Demo: quick app switching with ShortcutCycle"
-                            data-i18n-aria-label="hero.videoAria">
-                            <source src="assets/videos/1.mp4?v=20260525-shortcut-lead" type="video/mp4">
-                        </video>
+                        <div class="video-preview" data-video-preview>
+                            <video playsinline preload="none" loop muted poster="assets/images/poster-1.webp" aria-label="Demo: quick app switching with ShortcutCycle" data-i18n-aria-label="hero.videoAria"></video>
+                            <a class="video-preview-play" href="assets/videos/1.mp4?v=20260525-shortcut-lead" aria-label="Demo: quick app switching with ShortcutCycle" data-i18n-aria-label="hero.videoAria">
+                                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+                            </a>
+                        </div>
                     </div>
                 </div>
 
@@ -526,26 +527,32 @@
 
                 <div class="video-grid">
                     <div class="video-card">
-                        <video controls preload="none" poster="assets/images/poster-1.webp">
-                            <source src="assets/videos/1.mp4?v=20260525-shortcut-lead" type="video/mp4">
-                            <span data-i18n="videos.unsupported">Your browser does not support the video tag.</span>
-                        </video>
+                        <div class="video-preview" data-video-preview>
+                            <video playsinline preload="none" data-poster="assets/images/poster-1.webp" aria-label="Quick App Switching" data-i18n-aria-label="videos.quick.title"><span data-i18n="videos.unsupported">Your browser does not support the video tag.</span></video>
+                            <a class="video-preview-play" href="assets/videos/1.mp4?v=20260525-shortcut-lead" aria-label="Quick App Switching" data-i18n-aria-label="videos.quick.title">
+                                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+                            </a>
+                        </div>
                         <h3 data-i18n="videos.quick.title">Quick App Switching</h3>
                         <p data-i18n="videos.quick.body">Cycle through grouped apps with a single keystroke</p>
                     </div>
                     <div class="video-card">
-                        <video controls preload="none" poster="assets/images/poster-2.webp">
-                            <source src="assets/videos/2.mp4?v=20260525-shortcut-lead" type="video/mp4">
-                            <span data-i18n="videos.unsupported">Your browser does not support the video tag.</span>
-                        </video>
+                        <div class="video-preview" data-video-preview>
+                            <video playsinline preload="none" data-poster="assets/images/poster-2.webp" aria-label="Preview your next app" data-i18n-aria-label="videos.hud.title"><span data-i18n="videos.unsupported">Your browser does not support the video tag.</span></video>
+                            <a class="video-preview-play" href="assets/videos/2.mp4?v=20260525-shortcut-lead" aria-label="Preview your next app" data-i18n-aria-label="videos.hud.title">
+                                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+                            </a>
+                        </div>
                         <h3 data-i18n="videos.hud.title">Preview your next app</h3>
                         <p data-i18n="videos.hud.body">See the selected app before you switch.</p>
                     </div>
                     <div class="video-card">
-                        <video controls preload="none" poster="assets/images/poster-3.webp">
-                            <source src="assets/videos/3.mp4?v=20260525-shortcut-lead" type="video/mp4">
-                            <span data-i18n="videos.unsupported">Your browser does not support the video tag.</span>
-                        </video>
+                        <div class="video-preview" data-video-preview>
+                            <video playsinline preload="none" data-poster="assets/images/poster-3.webp" aria-label="Easy Configuration" data-i18n-aria-label="videos.config.title"><span data-i18n="videos.unsupported">Your browser does not support the video tag.</span></video>
+                            <a class="video-preview-play" href="assets/videos/3.mp4?v=20260525-shortcut-lead" aria-label="Easy Configuration" data-i18n-aria-label="videos.config.title">
+                                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+                            </a>
+                        </div>
                         <h3 data-i18n="videos.config.title">Easy Configuration</h3>
                         <p data-i18n="videos.config.body">Set up your groups and shortcuts in seconds</p>
                     </div>

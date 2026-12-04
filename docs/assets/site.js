@@ -535,3 +535,33 @@ backToTopBtn.addEventListener('click', () => {
         behavior: 'smooth'
     });
 });
+
+// Direct media links also work before the player is initialized.
+const videoPreviews = document.querySelectorAll('[data-video-preview]');
+const posterObserver = new IntersectionObserver((entries, observer) => {
+    entries.forEach(({ target, isIntersecting }) => {
+        if (isIntersecting) {
+            target.poster = target.dataset.poster;
+            observer.unobserve(target);
+        }
+    });
+}, { rootMargin: '240px 0px' });
+
+videoPreviews.forEach((preview) => {
+    const video = preview.querySelector('video');
+    const link = preview.querySelector('a');
+    if (video.dataset.poster) posterObserver.observe(video);
+    link.addEventListener('click', async (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+        event.preventDefault();
+        if (!video.hasAttribute('src')) video.src = link.href;
+        video.controls = true;
+        try {
+            await video.play();
+            if (document.activeElement === link) video.focus({ preventScroll: true });
+            link.hidden = true;
+        } catch {
+            location.assign(link.href);
+        }
+    });
+});
