@@ -218,6 +218,19 @@ final class BackupDiffTests: XCTestCase {
         XCTAssertEqual(changes.map(\.newValue), ["1", "2"])
     }
 
+    func testLargeReversalDoesNotMarkTheUnmovedMiddleGroup() {
+        let groups = (1...257).map { makeGroup(name: "Group \($0)") }
+        let diff = BackupDiff.compute(
+            before: makeExport(groups: groups),
+            after: makeExport(groups: groups.reversed())
+        )
+
+        XCTAssertEqual(diff.groupDiffs.filter { $0.status == .modified }.count, 256)
+        XCTAssertEqual(diff.groupDiffs[128].id, groups[128].id)
+        XCTAssertEqual(diff.groupDiffs[128].status, .unchanged)
+        XCTAssertTrue(diff.groupDiffs[128].groupChanges.isEmpty)
+    }
+
     func testGroupInsertionAndDeletionPreserveSurvivingGroupPositionsInPreview() {
         let a = makeGroup(name: "A"), b = makeGroup(name: "B"), c = makeGroup(name: "C")
         let original = makeExport(groups: [a, b])
