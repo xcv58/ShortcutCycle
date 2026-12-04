@@ -110,8 +110,9 @@
     window.addEventListener('pageshow', event => { if (event.persisted) sync(true); }, options);
     const fallback = header.querySelector('.navigation-fallback');
     const initialFocus = document.activeElement;
+    const focusRemainsInHeader = initialFocus === document.body || header.contains(initialFocus);
     sync();
-    if (compactLayout && fallback?.open) {
+    if (compactLayout && fallback?.open && focusRemainsInHeader) {
         open();
         if (panel.contains(initialFocus)) initialFocus.focus({ preventScroll: true });
     }
