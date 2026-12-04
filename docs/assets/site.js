@@ -546,7 +546,10 @@ videoPreviews.forEach((preview) => {
     link.addEventListener('click', async (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
         event.preventDefault();
-        if (!video.hasAttribute('src')) video.src = link.href;
+        if (!video.hasAttribute('src')) {
+            if (poster) video.poster = poster.currentSrc || poster.src;
+            video.src = link.href;
+        }
         video.controls = true;
         const attempt = video.play();
         pendingPlay = attempt;

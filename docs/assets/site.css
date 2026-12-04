@@ -1635,6 +1635,7 @@ header [hidden] { display: none !important; }
     height: 100%;
 }
 .video-preview-poster { object-fit: contain; pointer-events: none; }
+.video-preview-poster:not([hidden]) + video { background: transparent; }
 .video-preview-poster[hidden],
 .video-preview-poster + video:not([src]) { display: none; }
 .video-preview-play {
