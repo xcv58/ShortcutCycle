@@ -1,5 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -11,6 +13,78 @@ const pages = Object.fromEntries(['index.html', 'privacy/index.html', 'support/i
     fs.readFileSync(path.join(root, 'docs', file), 'utf8')]));
 const locales = Object.fromEntries(Object.keys(preferences.languages).map(language => [language,
     JSON.parse(fs.readFileSync(path.join(localesPath, `${language}.json`), 'utf8'))]));
+
+function webpWidth(bytes, file) {
+    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF', file);
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', file);
+    switch (bytes.toString('ascii', 12, 16)) {
+    case 'VP8 ':
+        assert.equal(bytes.readUIntBE(23, 3), 0x9d012a, file);
+        return bytes.readUInt16LE(26) & 0x3fff;
+    case 'VP8L':
+        assert.equal(bytes[20], 0x2f, file);
+        return 1 + (bytes.readUInt16LE(21) & 0x3fff);
+    case 'VP8X':
+        return 1 + bytes.readUIntLE(24, 3);
+    default:
+        assert.fail(`Unrecognized WebP header in ${file}`);
+    }
+}
+
+function assertGalleryAsset(source, width, bytes, optimizerOutputs, nativeImages) {
+    const filename = path.basename(source);
+    if (!optimizerOutputs.has(filename)) {
+        const capture = nativeImages[filename];
+        assert.ok(capture, `${source} is missing from the optimizer and native capture report`);
+        assert.equal(createHash('sha256').update(bytes).digest('hex'), capture.sha256,
+            `${source} does not match the native capture report`);
+    }
+    assert.equal(webpWidth(bytes, source), width, source);
+}
+
+test('gallery screenshots have real responsive assets and alternative text', () => {
+    const optimizerOutputs = new Set(JSON.parse(execFileSync('python3',
+        [path.join(root, 'scripts/optimize_images.py'), '--list-output'], { encoding: 'utf8' })));
+    const captureReport = path.join(root, 'marketing/screenshots/1.11/capture-report.json');
+    const nativeImages = JSON.parse(fs.readFileSync(captureReport, 'utf8')).web_images;
+    const gallery = [...pages['index.html'].matchAll(/<a\b(?=[^>]*\bdata-gallery="screenshots")[^>]*>[\s\S]*?<\/a>/g)];
+    assert.ok(gallery.length > 0, 'no gallery items found');
+    for (const [item] of gallery) {
+        const image = item.match(/<img\b[^>]*>/)?.[0];
+        assert.ok(image, 'missing gallery image');
+        assert.match(image, /\balt="[^"]*[^"\s][^"]*"/);
+        assert.match(image, /\bsizes="[^"]+"/);
+        const sourceSets = [...item.matchAll(/\b(?:srcset|data-(?:light|dark)-srcset)="([^"]+)"/g)];
+        assert.ok(sourceSets.length > 0, 'missing responsive images');
+        for (const [, sourceSet] of sourceSets) {
+            const sources = sourceSet.split(',').map(entry => entry.trim().split(/\s+/));
+            assert.deepEqual(sources.map(([, size]) => size), ['900w', '1800w']);
+            for (const [source, width] of sources) {
+                const bytes = fs.readFileSync(path.join(root, 'docs', source));
+                assertGalleryAsset(source, parseInt(width, 10), bytes, optimizerOutputs, nativeImages);
+            }
+        }
+        for (const [, source] of item.matchAll(/\s(?:src|href|data-(?:light|dark)-(?:src|href))="(assets\/images\/[^"]+)"/g)) {
+            assert.ok(fs.statSync(path.join(root, 'docs', source)).isFile(), source);
+        }
+    }
+});
+
+test('a native-only gallery asset must match its capture report', () => {
+    const source = 'assets/images/native-fixture.webp';
+    // These lossless 1×1 WebPs have different pixel colors.
+    const bytes = Buffer.from('UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ/Y/+ByKi/wEA', 'base64');
+    const differentImage = Buffer.from('UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ0f/+ByKi/wEA', 'base64');
+    const nativeImages = {
+        [path.basename(source)]: { sha256: createHash('sha256').update(bytes).digest('hex') },
+    };
+    const optimizerOutputs = new Set();
+    assertGalleryAsset(source, 1, bytes, optimizerOutputs, nativeImages);
+    assert.throws(() => assertGalleryAsset(source, 1, bytes, optimizerOutputs, {}),
+        /missing from the optimizer and native capture report/);
+    assert.throws(() => assertGalleryAsset(source, 1, differentImage, optimizerOutputs, nativeImages),
+        /does not match the native capture report/);
+});
 
 test('website languages match the app resources exactly', () => {
     const appLanguages = fs.readdirSync(path.join(root, 'ShortcutCycle/ShortcutCycle/Resources'))

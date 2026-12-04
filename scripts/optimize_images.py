@@ -1,20 +1,14 @@
 #!/usr/bin/env python3
-import os
-import sys
-from PIL import Image
+import argparse
+import json
+from pathlib import Path
 
-# Configuration
-# Paths are relative to the project root (where this script is expected to be run from)
-PROJECT_ROOT = os.getcwd()
 
-# Source Directories
-SCREENSHOTS_DIR = os.path.join(PROJECT_ROOT, "ShortcutCycle/App Store Connect Assets/Screenshots")
-ICON_PATH = os.path.join(PROJECT_ROOT, "ShortcutCycle/ShortcutCycle/Assets.xcassets/AppIcon.appiconset/1024.png")
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SCREENSHOTS_DIR = PROJECT_ROOT / "ShortcutCycle/App Store Connect Assets/Screenshots"
+ICON_PATH = PROJECT_ROOT / "ShortcutCycle/ShortcutCycle/Assets.xcassets/AppIcon.appiconset/1024.png"
+OUTPUT_DIR = PROJECT_ROOT / "docs/assets/images"
 
-# Output Directory
-OUTPUT_DIR = os.path.join(PROJECT_ROOT, "docs/assets/images")
-
-# Map source filename to output filename (without extension)
 FILES_TO_PROCESS = {
     "HUD Light.png": "hud-light",
     "HUD-Grid Light.png": "hud-grid-light",
@@ -28,93 +22,47 @@ FILES_TO_PROCESS = {
     "Automatic Backups.png": "automatic-backups",
     "Automatic Backups Dark.png": "automatic-backups-dark",
 }
+TARGET_WIDTHS = {"": 1800, "-small": 900}
+MAX_WIDTH_ICON = 160
 
-# Target widths for responsive images
-TARGET_WIDTHS = {
-    "large": 1800,  # Retina / Desktop
-    "small": 900    # Mobile / Standard
-}
-MAX_WIDTH_ICON = 160 # Retina quality for 40px icon
 
-def optimize_image(source_path, output_name_base, widths):
-    if not os.path.exists(source_path):
-        print(f"Warning: Source file not found: {source_path}")
-        return
+def write_variant(original, name, size, resampling):
+    variant = original.resize(size, resampling) if original.size != size else original
+    filename = f"{name}.webp"
+    variant.save(OUTPUT_DIR / filename, "WEBP", quality=80)
+    print(f"Generated {filename} ({variant.width}x{variant.height})")
 
-    try:
-        with Image.open(source_path) as original_img:
-            for suffix, width in widths.items():
-                img = original_img.copy()
-                
-                # Resize if needed
-                if img.width > width:
-                    ratio = width / img.width
-                    new_height = int(img.height * ratio)
-                    img = img.resize((width, new_height), Image.Resampling.LANCZOS)
-                
-                # Construct output filename
-                # If suffix is 'large', use base name for backward compatibility/simplicity
-                # If suffix is 'small', append -small
-                if suffix == "large":
-                    final_name = f"{output_name_base}.webp"
-                else:
-                    final_name = f"{output_name_base}-{suffix}.webp"
-
-                output_path = os.path.join(OUTPUT_DIR, final_name)
-                img.save(output_path, "WEBP", quality=80)
-                print(f"✅ Generated {final_name} ({img.width}x{img.height})")
-            
-    except Exception as e:
-        print(f"❌ Error processing {source_path}: {e}")
-
-def optimize_icon(source_path, output_name, max_width):
-    if not os.path.exists(source_path):
-        print(f"Warning: Icon file not found: {source_path}")
-        return
-        
-    try:
-        with Image.open(source_path) as img:
-             if img.width > max_width:
-                img = img.resize((max_width, max_width), Image.Resampling.LANCZOS)
-             
-             output_path = os.path.join(OUTPUT_DIR, f"{output_name}.webp")
-             img.save(output_path, "WEBP", quality=80)
-             print(f"✅ Generated {output_name}.webp")
-    except Exception as e:
-        print(f"❌ Error processing icon: {e}")
 
 def main():
-    print(f"🚀 Starting image optimization...")
-    print(f"📂 Output directory: {OUTPUT_DIR}")
-    
-    if not os.path.exists(OUTPUT_DIR):
-        print("Creating output directory...")
-        os.makedirs(OUTPUT_DIR)
+    parser = argparse.ArgumentParser(
+        description="Generate responsive website WebP assets from the configured App Store screenshots and app icon.",
+    )
+    parser.add_argument("--list-output", action="store_true", help="List generated filenames as JSON.")
+    args = parser.parse_args()
+    screenshots = {SCREENSHOTS_DIR / filename: name for filename, name in FILES_TO_PROCESS.items()}
+    for source in (*screenshots, ICON_PATH):
+        if not source.is_file():
+            parser.exit(1, f"Missing image source: {source}\n")
+    if args.list_output:
+        print(json.dumps([f"{name}{suffix}.webp" for name in screenshots.values() for suffix in TARGET_WIDTHS]
+                         + ["app-icon.webp"]))
+        return
 
-    # Check for Pillow
     try:
-        import PIL
+        from PIL import Image
     except ImportError:
-        print("❌ Error: 'Pillow' library is not installed.")
-        print("Please install it running: pip3 install Pillow")
-        sys.exit(1)
+        parser.exit(1, "Install Pillow in your Python environment to generate website images.\n")
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    for source, name in screenshots.items():
+        with Image.open(source) as original:
+            for suffix, width in TARGET_WIDTHS.items():
+                width = min(width, original.width)
+                height = int(original.height * (width / original.width))
+                write_variant(original, name + suffix, (width, height), Image.Resampling.LANCZOS)
+    with Image.open(ICON_PATH) as icon:
+        size = (MAX_WIDTH_ICON, MAX_WIDTH_ICON) if icon.width > MAX_WIDTH_ICON else icon.size
+        write_variant(icon, "app-icon", size, Image.Resampling.LANCZOS)
 
-    # Process Screenshots
-    count = 0
-    for filename, output_name in FILES_TO_PROCESS.items():
-        source = os.path.join(SCREENSHOTS_DIR, filename)
-        optimize_image(source, output_name, TARGET_WIDTHS)
-        count += 1
-
-    # Process Icon
-    optimize_icon(ICON_PATH, "app-icon", MAX_WIDTH_ICON)
-    count += 1
-    
-    print(f"✨ Done! Processed {count} source images.")
 
 if __name__ == "__main__":
-    # Ensure we are running from project root if possible
-    if not os.path.isdir("docs") or not os.path.isdir("ShortcutCycle"):
-        print("⚠️  Warning: It looks like you aren't running this from the project root.")
-    
     main()
