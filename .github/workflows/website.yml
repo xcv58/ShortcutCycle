@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'docs/**'
+      - 'scripts/optimize_images.py'
       - 'scripts/test_website.cjs'
       - 'ShortcutCycle/ShortcutCycle/Resources/**'
       - '.github/workflows/website.yml'
@@ -11,6 +12,7 @@ on:
     branches: [master]
     paths:
       - 'docs/**'
+      - 'scripts/optimize_images.py'
       - 'scripts/test_website.cjs'
       - 'ShortcutCycle/ShortcutCycle/Resources/**'
       - '.github/workflows/website.yml'

@@ -34,7 +34,12 @@ jobs:
         BIN_PATH=$(swift build --show-bin-path)
         TEST_BINARY="$BIN_PATH/ShortcutCyclePackageTests.xctest/Contents/MacOS/ShortcutCyclePackageTests"
 
-        # If the standard location doesn't exist, try to find it (sometimes it's a flat binary depending on swift version/platform)
+        # The Xcode SwiftPM backend names its bundle after the test target.
+        if [ ! -f "$TEST_BINARY" ]; then
+           TEST_BINARY="$BIN_PATH/ShortcutCycleTests.xctest/Contents/MacOS/ShortcutCycleTests"
+        fi
+
+        # Some SwiftPM versions emit a flat test binary.
         if [ ! -f "$TEST_BINARY" ]; then
            TEST_BINARY=$(find "$BIN_PATH" -name "ShortcutCyclePackageTests" -type f | head -n 1)
         fi

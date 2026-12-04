@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -12,21 +13,42 @@ const pages = Object.fromEntries(['index.html', 'privacy/index.html', 'support/i
 const locales = Object.fromEntries(Object.keys(preferences.languages).map(language => [language,
     JSON.parse(fs.readFileSync(path.join(localesPath, `${language}.json`), 'utf8'))]));
 
+function webpWidth(file) {
+    const bytes = fs.readFileSync(file);
+    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF', file);
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', file);
+    switch (bytes.toString('ascii', 12, 16)) {
+    case 'VP8 ':
+        assert.equal(bytes.readUIntBE(23, 3), 0x9d012a, file);
+        return bytes.readUInt16LE(26) & 0x3fff;
+    case 'VP8L':
+        assert.equal(bytes[20], 0x2f, file);
+        return 1 + (bytes.readUInt16LE(21) & 0x3fff);
+    case 'VP8X':
+        return 1 + bytes.readUIntLE(24, 3);
+    default:
+        assert.fail(`Unrecognized WebP header in ${file}`);
+    }
+}
+
 test('gallery screenshots have real responsive assets and alternative text', () => {
+    const outputs = new Set(JSON.parse(execFileSync('python3',
+        [path.join(root, 'scripts/optimize_images.py'), '--list-output'], { encoding: 'utf8' })));
     const gallery = [...pages['index.html'].matchAll(/<a\b(?=[^>]*\bdata-gallery="screenshots")[^>]*>[\s\S]*?<\/a>/g)];
     assert.ok(gallery.length > 0, 'no gallery items found');
     for (const [item] of gallery) {
         const image = item.match(/<img\b[^>]*>/)?.[0];
         assert.ok(image, 'missing gallery image');
-        assert.match(image, /\balt="[^"]*\S[^"]*"/);
+        assert.match(image, /\balt="[^"]*[^"\s][^"]*"/);
         assert.match(image, /\bsizes="[^"]+"/);
         const sourceSets = [...item.matchAll(/\b(?:srcset|data-(?:light|dark)-srcset)="([^"]+)"/g)];
         assert.ok(sourceSets.length > 0, 'missing responsive images');
         for (const [, sourceSet] of sourceSets) {
             const sources = sourceSet.split(',').map(entry => entry.trim().split(/\s+/));
             assert.deepEqual(sources.map(([, size]) => size), ['900w', '1800w']);
-            for (const [source] of sources) {
-                assert.ok(fs.statSync(path.join(root, 'docs', source)).isFile(), source);
+            for (const [source, width] of sources) {
+                assert.ok(outputs.has(path.basename(source)), `${source} is missing from the image generator`);
+                assert.equal(webpWidth(path.join(root, 'docs', source)), parseInt(width, 10), source);
             }
         }
         for (const [, source] of item.matchAll(/\s(?:src|href|data-(?:light|dark)-(?:src|href))="(assets\/images\/[^"]+)"/g)) {
