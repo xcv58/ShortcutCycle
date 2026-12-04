@@ -12,6 +12,29 @@ const pages = Object.fromEntries(['index.html', 'privacy/index.html', 'support/i
 const locales = Object.fromEntries(Object.keys(preferences.languages).map(language => [language,
     JSON.parse(fs.readFileSync(path.join(localesPath, `${language}.json`), 'utf8'))]));
 
+test('gallery screenshots have real responsive assets and alternative text', () => {
+    const gallery = [...pages['index.html'].matchAll(/<a\b(?=[^>]*\bdata-gallery="screenshots")[^>]*>[\s\S]*?<\/a>/g)];
+    assert.ok(gallery.length > 0, 'no gallery items found');
+    for (const [item] of gallery) {
+        const image = item.match(/<img\b[^>]*>/)?.[0];
+        assert.ok(image, 'missing gallery image');
+        assert.match(image, /\balt="[^"]*\S[^"]*"/);
+        assert.match(image, /\bsizes="[^"]+"/);
+        const sourceSets = [...item.matchAll(/\b(?:srcset|data-(?:light|dark)-srcset)="([^"]+)"/g)];
+        assert.ok(sourceSets.length > 0, 'missing responsive images');
+        for (const [, sourceSet] of sourceSets) {
+            const sources = sourceSet.split(',').map(entry => entry.trim().split(/\s+/));
+            assert.deepEqual(sources.map(([, size]) => size), ['900w', '1800w']);
+            for (const [source] of sources) {
+                assert.ok(fs.statSync(path.join(root, 'docs', source)).isFile(), source);
+            }
+        }
+        for (const [, source] of item.matchAll(/\s(?:src|href|data-(?:light|dark)-(?:src|href))="(assets\/images\/[^"]+)"/g)) {
+            assert.ok(fs.statSync(path.join(root, 'docs', source)).isFile(), source);
+        }
+    }
+});
+
 test('website languages match the app resources exactly', () => {
     const appLanguages = fs.readdirSync(path.join(root, 'ShortcutCycle/ShortcutCycle/Resources'))
         .filter(name => name.endsWith('.lproj')).map(name => name.replace('.lproj', '')).sort();

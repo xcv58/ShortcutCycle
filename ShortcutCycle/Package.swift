@@ -19,22 +19,7 @@ let package = Package(
             dependencies: [
                 .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts")
             ],
-            path: "ShortcutCycle/Models",
-            sources: [
-                "AppGroup.swift",
-                "AppItem.swift",
-                "BackupDiff.swift",
-                "BackupRetention.swift",
-                "GroupStore.swift",
-                "HUDAppItem.swift",
-                "HUDItemFilter.swift",
-                "ShortcutSuggestion.swift",
-                "SettingsExport.swift",
-                "KeyboardShortcutsNames.swift",
-                "URLCommandFileValidation.swift",
-                "URLRouterLogic.swift",
-                "URLScheme.swift"
-            ]
+            path: "ShortcutCycle/Models"
         ),
         .executableTarget(
             name: "ShortcutCycle",
