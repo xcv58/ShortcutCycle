@@ -543,6 +543,11 @@ videoPreviews.forEach((preview) => {
     const link = preview.querySelector('a');
     const poster = preview.querySelector('.video-preview-poster');
     let pendingPlay;
+    video.addEventListener('playing', () => {
+        if (document.activeElement === link) video.focus({ preventScroll: true });
+        if (poster) poster.hidden = true;
+        link.hidden = true;
+    }, { once: true });
     link.addEventListener('click', async (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
         event.preventDefault();
@@ -555,10 +560,6 @@ videoPreviews.forEach((preview) => {
         pendingPlay = attempt;
         try {
             await attempt;
-            if (pendingPlay !== attempt) return;
-            if (document.activeElement === link) video.focus({ preventScroll: true });
-            if (poster) poster.hidden = true;
-            link.hidden = true;
         } catch (error) {
             if (pendingPlay === attempt && error.name !== 'AbortError') location.assign(link.href);
         }
