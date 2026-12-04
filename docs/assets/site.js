@@ -542,18 +542,22 @@ videoPreviews.forEach((preview) => {
     const video = preview.querySelector('video');
     const link = preview.querySelector('a');
     const poster = preview.querySelector('.video-preview-poster');
+    let pendingPlay;
     link.addEventListener('click', async (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
         event.preventDefault();
         if (!video.hasAttribute('src')) video.src = link.href;
         video.controls = true;
+        const attempt = video.play();
+        pendingPlay = attempt;
         try {
-            await video.play();
+            await attempt;
+            if (pendingPlay !== attempt) return;
             if (document.activeElement === link) video.focus({ preventScroll: true });
             if (poster) poster.hidden = true;
             link.hidden = true;
-        } catch {
-            location.assign(link.href);
+        } catch (error) {
+            if (pendingPlay === attempt && error.name !== 'AbortError') location.assign(link.href);
         }
     });
 });
