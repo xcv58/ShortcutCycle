@@ -538,21 +538,17 @@ backToTopBtn.addEventListener('click', () => {
 
 // Direct media links also work before the player is initialized.
 const videoPreviews = document.querySelectorAll('[data-video-preview]');
-let latestPlayback;
 videoPreviews.forEach((preview) => {
     const video = preview.querySelector('video');
     const link = preview.querySelector('a');
     const poster = preview.querySelector('.video-preview-poster');
-    video.addEventListener('play', () => {
-        // A different clip can also be started from its native controls.
-        if (latestPlayback?.video !== video) latestPlayback = null;
-    });
+    let pendingPlay;
     video.addEventListener('playing', () => {
         if (document.activeElement === link) video.focus({ preventScroll: true });
         if (poster) poster.hidden = true;
         link.hidden = true;
     }, { once: true });
-    link.addEventListener('click', async (event) => {
+    async function playInline(event) {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
         event.preventDefault();
         if (!video.hasAttribute('src')) {
@@ -560,12 +556,19 @@ videoPreviews.forEach((preview) => {
             video.src = link.href;
         }
         video.controls = true;
-        const playback = { video };
-        latestPlayback = playback;
+        const attempt = video.play();
+        pendingPlay = attempt;
         try {
-            await video.play();
+            await attempt;
         } catch (error) {
-            if (latestPlayback === playback && error.name !== 'AbortError') location.assign(link.href);
+            if (pendingPlay !== attempt || error.name === 'AbortError') return;
+            // Leave the real video link available for the next explicit activation.
+            link.removeEventListener('click', playInline);
+            if (document.activeElement === video) link.focus({ preventScroll: true });
+            video.controls = false;
+            video.removeAttribute('src');
+            video.load();
         }
-    });
+    }
+    link.addEventListener('click', playInline);
 });

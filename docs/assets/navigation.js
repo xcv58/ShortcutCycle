@@ -29,7 +29,7 @@
         if (wasOpen && returnFocus) control.focus();
     }
 
-    function sync(reset = false) {
+    function sync(reset = false, preserveMenu = false) {
         const nextCompact = compact.matches || !desktopFits();
         if (initialized && nextCompact === compactLayout && !reset) return;
         // Chromium can blur a control as CSS hides it before the media event runs.
@@ -42,9 +42,10 @@
         compactLayout = nextCompact;
         initialized = true;
         header.toggleAttribute('data-header-compact', compactLayout);
-        close();
+        if (compactLayout && preserveMenu) open();
+        else close();
         control.hidden = !compactLayout;
-        if (compactLayout && (inPanel || inDesktop)) control.focus();
+        if (compactLayout && panel.hidden && (inPanel || inDesktop)) control.focus();
         else if (!compactLayout && (inPanel || menuFocused)) {
             const destination = languageFocused ? desktop.querySelector('select') :
                 [...desktop.querySelectorAll('a')].find(link => link.getAttribute('href') === href);
@@ -111,10 +112,15 @@
     const fallback = header.querySelector('.navigation-fallback');
     const initialFocus = document.activeElement;
     const focusRemainsInHeader = initialFocus === document.body || header.contains(initialFocus);
-    sync();
-    if (compactLayout && fallback?.open && focusRemainsInHeader) {
-        open();
-        if (panel.contains(initialFocus)) initialFocus.focus({ preventScroll: true });
+    const preserveMenu = fallback?.open && focusRemainsInHeader;
+    const preserveFocus = preserveMenu && panel.contains(initialFocus);
+    const initialBounds = preserveFocus ? initialFocus.getBoundingClientRect() : null;
+    sync(false, preserveMenu);
+    if (compactLayout && preserveFocus) {
+        initialFocus.focus({ preventScroll: true });
+        if (initialBounds.bottom > 0 && initialBounds.top < window.innerHeight) {
+            initialFocus.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+        }
     }
     if (compactLayout && fallback?.contains(initialFocus)) control.focus({ preventScroll: true });
 
