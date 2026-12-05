@@ -491,6 +491,12 @@ header {
     justify-content: flex-start;
 }
 
+.hero-purchase {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    margin: 10px 0 0;
+}
+
 .cta-button {
     padding: 14px 36px;
     border-radius: 99px;
