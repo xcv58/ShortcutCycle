@@ -587,7 +587,7 @@ final class GroupStoreTests: IsolatedShortcutDefaultsTestCase {
         XCTAssertTrue(afterFlushStore.groups.contains(where: { $0.name == "Deferred Persist" }))
     }
 
-    func testDebouncedSaveTimerCallbackPersistsChanges() {
+    func testDebouncedSaveTimerCallbackPersistsChanges() async throws {
         let suiteName = "TestDebouncedSaveTimer-\(UUID().uuidString)"
         let isolatedDefaults = UserDefaults(suiteName: suiteName)!
         isolatedDefaults.removePersistentDomain(forName: suiteName)
@@ -604,7 +604,9 @@ final class GroupStoreTests: IsolatedShortcutDefaultsTestCase {
         )
         debouncedStore.flushPendingSave()
 
-        _ = debouncedStore.addGroup(name: "Timer Persist")
+        let saveKey = "ShortcutCycle.Groups"
+        let groupsBeforeAdd = try XCTUnwrap(isolatedDefaults.data(forKey: saveKey))
+        let newGroup = debouncedStore.addGroup(name: "Timer Persist")
 
         let beforeTimerStore = GroupStore(
             userDefaults: isolatedDefaults,
@@ -612,9 +614,14 @@ final class GroupStoreTests: IsolatedShortcutDefaultsTestCase {
             saveDebounceInterval: 0,
             fileManager: isolatedFileManager
         )
-        XCTAssertFalse(beforeTimerStore.groups.contains(where: { $0.name == "Timer Persist" }))
+        XCTAssertFalse(beforeTimerStore.groups.contains(where: { $0.id == newGroup.id }))
 
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        // The timer queues the save on the main actor, so suspend while waiting for it.
+        let deadline = ContinuousClock.now + .seconds(2)
+        while isolatedDefaults.data(forKey: saveKey) == groupsBeforeAdd,
+              ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
 
         let afterTimerStore = GroupStore(
             userDefaults: isolatedDefaults,
@@ -622,7 +629,10 @@ final class GroupStoreTests: IsolatedShortcutDefaultsTestCase {
             saveDebounceInterval: 0,
             fileManager: isolatedFileManager
         )
-        XCTAssertTrue(afterTimerStore.groups.contains(where: { $0.name == "Timer Persist" }))
+        withExtendedLifetime(debouncedStore) {
+            XCTAssertTrue(afterTimerStore.groups.contains(where: { $0.id == newGroup.id }),
+                          "The save timer should persist the new group")
+        }
     }
 
     // MARK: - Manual Backup Tests
