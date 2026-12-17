@@ -814,13 +814,19 @@ header {
 
 /* --- VIDEO SECTION --- */
 .video-section {
+    padding-block: clamp(40px, 4vw, 72px);
     text-align: center;
 }
 
 .video-section h2 {
-    font-size: 2.5rem;
+    font-size: clamp(2rem, 3vw, 2.5rem);
     font-weight: 700;
-    margin-bottom: 16px;
+    line-height: 1.2;
+    margin-bottom: 12px;
+}
+
+.video-section .section-subtitle {
+    margin-bottom: clamp(28px, 3vw, 44px);
 }
 
 .section-subtitle {
@@ -829,53 +835,27 @@ header {
     margin-bottom: 60px;
 }
 
-.video-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 32px;
-    max-width: 1400px;
-    margin: 0 auto;
-}
-
-.video-card {
-    background: var(--surface);
-    border-radius: 16px;
+.video-section .video-preview {
+    max-width: 1056px;
+    margin-inline: auto;
     overflow: hidden;
-    border: 1px solid var(--border);
-    transition: all 0.3s ease;
+    border-radius: 16px;
+    box-shadow: 0 12px 32px var(--shadow);
 }
 
-/* --- VIDEO CARD HOVER --- */
-@media (hover: hover) {
-    .video-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 12px 24px var(--shadow);
+/* Leave room for the heading and playback controls on short laptop screens. */
+@media (min-width: 900px) and (max-height: 820px) {
+    .video-section {
+        padding-block: 32px;
     }
-}
 
-.video-card:active {
-    transform: scale(0.98);
-    transition: transform 0.1s;
-}
+    .video-section .section-subtitle {
+        margin-bottom: 20px;
+    }
 
-.video-card video {
-    width: 100%;
-    display: block;
-    background: #000;
-    aspect-ratio: 16 / 9;
-}
-
-.video-card h3 {
-    font-size: 1.25rem;
-    margin: 20px 20px 12px 20px;
-    text-align: start;
-}
-
-.video-card p {
-    color: var(--text-secondary);
-    font-size: 0.95rem;
-    margin: 0 20px 20px 20px;
-    text-align: start;
+    .video-section .video-preview {
+        max-width: clamp(800px, 134svh, 1056px);
+    }
 }
 
 /* --- FEATURES --- */
@@ -1206,7 +1186,7 @@ footer {
     }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
     .hero {
         padding: 64px 0 40px 0;
     }
@@ -1250,10 +1230,6 @@ footer {
     .cta-button {
         width: 100%;
         justify-content: center;
-    }
-
-    .video-grid {
-        grid-template-columns: 1fr;
     }
 }
 
@@ -1338,10 +1314,6 @@ footer {
 @media (min-width: 1800px) {
     .container {
         max-width: 1760px;
-    }
-
-    .video-grid {
-        max-width: 1600px;
     }
 }
 
@@ -1490,7 +1462,7 @@ footer {
 [dir="rtl"] .hero-subtitle, [dir="rtl"] .feature-card p { line-height: 1.9; }
 .logo, code, pre { direction: ltr; unicode-bidi: isolate; }
 code, pre { text-align: left; }
-.hero > h1, .section h2, .feature-card, .versus-card, .video-card,
+.hero > h1, .section h2, .feature-card, .versus-card,
 .faq-group-title, .faq-item summary { overflow-wrap: anywhere; }
 .nav-wrapper, .language-selector { min-width: 0; }
 @media (max-width: 900px) {
@@ -1629,6 +1601,7 @@ header [hidden] { display: none !important; }
 }
 
 .video-preview {
+    container-type: inline-size;
     position: relative;
     aspect-ratio: 16 / 9;
     background: #10141d;
@@ -1644,18 +1617,61 @@ header [hidden] { display: none !important; }
 .video-preview-poster:not([hidden]) + video { background: transparent; }
 .video-preview-poster[hidden],
 .video-preview-poster + video:not([src]) { display: none; }
+
+/* Make the entire poster clickable. Keep the play control below the HUD. */
 .video-preview-play {
     position: absolute;
-    inset: 50% auto auto 50%;
-    transform: translate(-50%, -50%);
+    inset: 0;
     display: grid;
     place-items: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: #151824;
-    color: #fff;
-    border: 1px solid #fff;
 }
-.video-preview-play:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+
+.video-play-control {
+    position: absolute;
+    top: 85%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 15px 8px 10px;
+    border: 1px solid rgb(255 255 255 / 55%);
+    border-radius: 999px;
+    background: rgb(11 22 45 / 90%);
+    color: white;
+    box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+    transition: background-color 0.2s;
+}
+
+@container (max-width: 320px) {
+    .video-play-control {
+        padding: 5px 12px 5px 8px;
+        font-size: 0.8125rem;
+    }
+}
+
+@container (min-width: 480px) {
+    .video-play-control {
+        padding: 12px 21px 12px 15px;
+        font-size: 1.0625rem;
+    }
+
+    .video-play-control svg {
+        width: 24px;
+        height: 24px;
+    }
+}
+
+.video-preview-play:hover .video-play-control {
+    background: #004494;
+}
+
+.video-preview-play:focus-visible .video-play-control {
+    outline: 3px solid white;
+    box-shadow: 0 0 0 6px #0056b3;
+}
+
 .video-preview-play[hidden] { display: none; }

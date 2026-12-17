@@ -14,6 +14,8 @@ const pages = Object.fromEntries(['index.html', 'privacy/index.html', 'support/i
 const locales = Object.fromEntries(Object.keys(preferences.languages).map(language => [language,
     JSON.parse(fs.readFileSync(path.join(localesPath, `${language}.json`), 'utf8'))]));
 
+const captureReport = JSON.parse(fs.readFileSync(path.join(root, 'marketing/screenshots/1.13/capture-report.json'), 'utf8'));
+
 function webpWidth(bytes, file) {
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF', file);
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', file);
@@ -33,9 +35,9 @@ function webpWidth(bytes, file) {
 
 function assertGalleryAsset(source, width, bytes, optimizerOutputs, nativeImages) {
     const filename = path.basename(source);
-    if (!optimizerOutputs.has(filename)) {
-        const capture = nativeImages[filename];
-        assert.ok(capture, `${source} is missing from the optimizer and native capture report`);
+    const capture = nativeImages[filename];
+    assert.ok(capture || optimizerOutputs.has(filename), `${source} is missing from the optimizer and native capture report`);
+    if (capture) {
         assert.equal(createHash('sha256').update(bytes).digest('hex'), capture.sha256,
             `${source} does not match the native capture report`);
     }
@@ -45,22 +47,29 @@ function assertGalleryAsset(source, width, bytes, optimizerOutputs, nativeImages
 test('gallery screenshots have real responsive assets and alternative text', () => {
     const optimizerOutputs = new Set(JSON.parse(execFileSync('python3',
         [path.join(root, 'scripts/optimize_images.py'), '--list-output'], { encoding: 'utf8' })));
-    const captureReport = path.join(root, 'marketing/screenshots/1.11/capture-report.json');
-    const nativeImages = JSON.parse(fs.readFileSync(captureReport, 'utf8')).web_images;
+    const nativeImages = captureReport.web_images;
     const gallery = [...pages['index.html'].matchAll(/<a\b(?=[^>]*\bdata-gallery="screenshots")[^>]*>[\s\S]*?<\/a>/g)];
-    assert.ok(gallery.length > 0, 'no gallery items found');
+    assert.equal(gallery.length, 6);
+    const assets = new Set();
     for (const [item] of gallery) {
         const image = item.match(/<img\b[^>]*>/)?.[0];
         assert.ok(image, 'missing gallery image');
         assert.match(image, /\balt="[^"]*[^"\s][^"]*"/);
         assert.match(image, /\bsizes="[^"]+"/);
         const sourceSets = [...item.matchAll(/\b(?:srcset|data-(?:light|dark)-srcset)="([^"]+)"/g)];
-        assert.ok(sourceSets.length > 0, 'missing responsive images');
+        assert.equal(sourceSets.length, 3, 'expected default, light and dark image sets');
+        const key = item.match(/data-screenshot-key="([^"]+)"/)[1];
+        for (const theme of ['light', 'dark']) {
+            const title = locales.en[`screenshots.${key}.${theme}`];
+            assert.ok(title && item.includes(`data-${theme}-title="${title}"`), key);
+            assert.ok(item.includes(`data-${theme}-srcset="`), key);
+        }
         for (const [, sourceSet] of sourceSets) {
             const sources = sourceSet.split(',').map(entry => entry.trim().split(/\s+/));
             assert.deepEqual(sources.map(([, size]) => size), ['900w', '1800w']);
             for (const [source, width] of sources) {
                 const bytes = fs.readFileSync(path.join(root, 'docs', source));
+                assets.add(path.basename(source));
                 assertGalleryAsset(source, parseInt(width, 10), bytes, optimizerOutputs, nativeImages);
             }
         }
@@ -68,6 +77,57 @@ test('gallery screenshots have real responsive assets and alternative text', () 
             assert.ok(fs.statSync(path.join(root, 'docs', source)).isFile(), source);
         }
     }
+    assert.equal(assets.size, 24, 'expected six distinct pairs, each in two sizes');
+    assert.deepEqual([...assets].sort(), Object.keys(nativeImages).sort());
+});
+
+test('the enlarged gallery uses the controls provided by the bundled stylesheet', () => {
+    const css = fs.readFileSync(path.join(root, 'docs/assets/vendor/glightbox/glightbox.min.css'), 'utf8');
+    const skin = pages['index.html'].match(/skin:\s*['"]([\w-]+)['"]/)[1];
+    for (const control of ['gclose', 'gprev', 'gnext']) {
+        assert.ok(css.includes(`.glightbox-${skin} .${control}`), control);
+    }
+});
+
+test('shortcut examples match the groups in the screenshots', () => {
+    const { groups } = captureReport;
+    for (const [language, strings] of Object.entries(locales)) {
+        const example = strings['comparison.new.memoryBody'];
+        for (const [shortcut, name] of Object.entries(groups)) {
+            assert.ok(example.includes(shortcut) && example.includes(name), language);
+        }
+        const faq = strings['faq.gettingStarted.createAnswer'];
+        assert.ok(faq.includes('⌥1') && faq.includes(groups['⌥1']), language);
+    }
+});
+
+test('the hero and featured demo have separate posters and load video only on demand', () => {
+    const page = pages['index.html'];
+    const videos = new Set();
+    const posters = new Set();
+    const demo = page.match(/<section id="demos"[^>]*>([\s\S]*?)<\/section>/)[1];
+    assert.equal((demo.match(/data-video-preview/g) || []).length, 1);
+    assert.doesNotMatch(demo.split('</a>')[1], /<(h3|p)\b/);
+
+    const previews = [...page.matchAll(/<div\b[^>]*data-video-preview[^>]*>([\s\S]*?)<\/div>/g)];
+    assert.equal(previews.length, 2);
+    for (const [index, [, preview]] of previews.entries()) {
+        const loop = index === 0;
+        const player = preview.match(/<video\b[^>]*>/)[0];
+        const video = preview.match(/href="(assets\/videos\/[^"?]+\.mp4)/)[1];
+        const poster = preview.match(/src="(assets\/images\/[^"?]+\.webp)/)[1];
+        assert.match(player, /preload="none"/);
+        assert.doesNotMatch(player, /\bsrc=|\bautoplay\b/);
+        assert.equal(/\bloop\b/.test(player), loop);
+        if (loop) assert.match(player, /\bmuted\b/);
+        for (const file of [video, poster]) {
+            assert.ok(fs.statSync(path.join(root, 'docs', file)).size > 0, file);
+        }
+        videos.add(video);
+        posters.add(poster);
+    }
+    assert.equal(videos.size, 2);
+    assert.equal(posters.size, 2);
 });
 
 test('a native-only gallery asset must match its capture report', () => {
@@ -79,6 +139,8 @@ test('a native-only gallery asset must match its capture report', () => {
         [path.basename(source)]: { sha256: createHash('sha256').update(bytes).digest('hex') },
     };
     const optimizerOutputs = new Set();
+    assert.throws(() => assertGalleryAsset(source, 1, differentImage, new Set([path.basename(source)]), nativeImages),
+        /does not match the native capture report/);
     assertGalleryAsset(source, 1, bytes, optimizerOutputs, nativeImages);
     assert.throws(() => assertGalleryAsset(source, 1, bytes, optimizerOutputs, {}),
         /missing from the optimizer and native capture report/);
