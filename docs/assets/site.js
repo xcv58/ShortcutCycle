@@ -115,27 +115,13 @@ function updateFaqToggleLabel() {
 }
 
 function updateScreenshotLabels() {
-    document.querySelectorAll('[data-screenshot-key]').forEach((frame) => {
+    screenshotVariantFrames.forEach((frame) => {
         const key = frame.dataset.screenshotKey;
-        const labels = key === 'menuBar' ? getTranslationValue('screenshots.menuBar') : {
-            light: translateText(`screenshots.${key}.light`),
-            dark: translateText(`screenshots.${key}.dark`)
-        };
-        const image = frame.querySelector('img');
-
-        if (!labels) return;
-
-        if (typeof labels === 'string') {
-            frame.dataset.title = labels;
-            frame.setAttribute('data-title', labels);
-            if (image) image.setAttribute('alt', labels);
-            return;
+        for (const theme of ['light', 'dark']) {
+            const label = translateText(`screenshots.${key}.${theme}`);
+            frame.dataset[`${theme}Title`] = label;
+            frame.dataset[`${theme}Alt`] = label;
         }
-
-        frame.dataset.lightTitle = labels.light;
-        frame.dataset.lightAlt = labels.light;
-        frame.dataset.darkTitle = labels.dark;
-        frame.dataset.darkAlt = labels.dark;
     });
 }
 
@@ -543,6 +529,12 @@ videoPreviews.forEach((preview) => {
     const link = preview.querySelector('a');
     const poster = preview.querySelector('.video-preview-poster');
     let pendingPlay;
+    // Stop the looping hero when the viewer starts another clip.
+    video.addEventListener('play', () => {
+        videoPreviews.forEach(other => {
+            if (other !== preview) other.querySelector('video').pause();
+        });
+    });
     video.addEventListener('playing', () => {
         if (document.activeElement === link) video.focus({ preventScroll: true });
         if (poster) poster.hidden = true;

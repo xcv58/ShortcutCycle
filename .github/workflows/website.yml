@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - 'docs/**'
-      - 'marketing/screenshots/1.11/capture-report.json'
+      - 'marketing/screenshots/*/capture-report.json'
       - 'scripts/optimize_images.py'
       - 'scripts/test_website.cjs'
       - 'ShortcutCycle/ShortcutCycle/Resources/**'
@@ -13,7 +13,7 @@ on:
     branches: [master]
     paths:
       - 'docs/**'
-      - 'marketing/screenshots/1.11/capture-report.json'
+      - 'marketing/screenshots/*/capture-report.json'
       - 'scripts/optimize_images.py'
       - 'scripts/test_website.cjs'
       - 'ShortcutCycle/ShortcutCycle/Resources/**'
