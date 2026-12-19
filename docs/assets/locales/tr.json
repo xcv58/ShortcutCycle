@@ -106,7 +106,7 @@
   "url.restoreTip": "Onayladığınızda ShortcutCycle mevcut gruplarınızı ve ayarlarınızı yedektekilerle değiştirir.",
   "url.switch": "Uygulama değiştirme ve grup seçme",
   "url.target": "<code>Browsers</code> yerine grubunuzun adını yazın. Yalnızca <code>cycle</code> komutunda grubu belirtmeyebilirsiniz. Bu durumda seçili grup etkinse o grup, değilse ilk etkin grup kullanılır.",
-  "url.priority": "Öncelik sırası UUID, dizin (1’den başlar) ve grup adıdır. Ad eşleşmelerinde büyük ve küçük harf ayrımı yapılmaz ve ilk eşleşen grup seçilir. Kimlikler ve dizinler için <code>list-groups</code> komutunu kullanın.",
+  "url.priority": "ShortcutCycle önce UUID’yi, sonra grup numarasını (1’den başlar), son olarak da adı kontrol eder. Büyük/küçük harf ve aksan farklarını yok sayarak ilk eşleşen adı seçer. Birden fazla grup eşleşirse <code>list-groups</code> komutuyla gösterilen UUID’yi veya grup numarasını kullanın.",
   "url.aliases": "Diğer adlar",
   "url.edit": "Grupları ve uygulamaları düzenleme",
   "url.position": "Yeni gruba bir ad verin. Bir grubu yeniden adlandırmak veya taşımak için yeni adı ya da konumu belirtin. Konumlar 1’den başlar. Liste uzunluğunu aşan bir değer grubu sona taşır.",

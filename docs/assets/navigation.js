@@ -31,7 +31,8 @@
 
     function sync(reset = false, preserveMenu = false) {
         const nextCompact = compact.matches || !desktopFits();
-        if (initialized && nextCompact === compactLayout && !reset) return;
+        const layoutChanged = initialized && nextCompact !== compactLayout;
+        if (initialized && !layoutChanged && !reset) return;
         // Chromium can blur a control as CSS hides it before the media event runs.
         const active = document.activeElement === document.body ? lastHeaderFocus : document.activeElement;
         const inPanel = panel.contains(active);
@@ -51,6 +52,7 @@
                 [...desktop.querySelectorAll('a')].find(link => link.getAttribute('href') === href);
             (destination || desktop.querySelector('a'))?.focus();
         }
+        if (layoutChanged) document.dispatchEvent(new Event('header-layout-changed'));
     }
 
     function open() {
@@ -106,7 +108,8 @@
     compact.addEventListener('change', scheduleSync);
     window.addEventListener('resize', scheduleSync);
     document.fonts?.ready.then(scheduleSync);
-    document.addEventListener('language-updated', scheduleSync);
+    // Update the translated menu and the section position in the same frame.
+    document.addEventListener('language-updated', () => sync(), options);
     window.addEventListener('popstate', sync, options);
     window.addEventListener('pageshow', event => { if (event.persisted) sync(true); }, options);
     const fallback = header.querySelector('.navigation-fallback');

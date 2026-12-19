@@ -101,7 +101,7 @@
   "url.restoreTip": "确认后，ShortcutCycle 会用备份中的内容替换当前的分组和设置。",
   "url.switch": "切换应用和选择分组",
   "url.target": "将 <code>Browsers</code> 换成你的分组名称。只有 <code>cycle</code> 可以省略分组。它会使用当前选中的分组。如果该组已停用，则使用第一个已启用的分组。",
-  "url.priority": "可按 UUID、序号（从 1 开始）或名称指定分组，优先级依次降低。名称不区分大小写，重名时取第一个匹配项。用 <code>list-groups</code> 查看各组的 ID 和序号。",
+  "url.priority": "ShortcutCycle 依次检查 UUID、序号（从 1 开始）和名称。按名称查找时，会忽略大小写和重音符号，选择第一个匹配的分组。如果有多个分组匹配，请使用 <code>list-groups</code> 列出的 UUID 或序号。",
   "url.aliases": "别名",
   "url.edit": "编辑分组和应用",
   "url.position": "创建分组时需提供名称。重命名或移动分组时，请指定新名称或位置。位置从 1 开始，超出范围时会将分组移到末尾。",

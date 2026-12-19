@@ -439,7 +439,7 @@
             </section>
 
             <!-- Video Demo Section -->
-            <section id="demos" class="section section-divider video-section" aria-labelledby="video-heading">
+            <section id="demos" class="section section-divider video-section" aria-labelledby="video-heading" tabindex="-1">
                 <h2 id="video-heading" data-i18n="videos.title">See It In Action</h2>
 
                 <div class="video-preview" data-video-preview>
@@ -467,7 +467,7 @@
             </section>
 
             <!-- FAQ Section -->
-            <section class="section section-divider" id="faq" aria-labelledby="faq-heading">
+            <section class="section section-divider" id="faq" aria-labelledby="faq-heading" tabindex="-1">
                 <h2 id="faq-heading" data-i18n="faq.title">Frequently Asked Questions</h2>
                 <div class="faq-toggle-container">
                     <button id="faq-toggle-btn" class="faq-toggle-btn" onclick="toggleAllFAQ()" data-i18n="faq.expandAll">Expand All</button>
@@ -542,7 +542,7 @@
                 </div>
             </section>
 
-            <section id="url-scheme" class="section section-divider" aria-labelledby="url-heading">
+            <section id="url-scheme" class="section section-divider" aria-labelledby="url-heading" tabindex="-1">
                 <div class="url-reference">
                     <h2 id="url-heading" data-i18n="url.title">URL Scheme Reference</h2>
                     <p data-i18n="url.copyOnly">ShortcutCycle is available only on macOS. Copy these commands to use them on your Mac.</p>
@@ -560,7 +560,7 @@
                             <div class="command-example"><code>open "<span data-command-url>shortcutcycle://enable-group?group=Browsers</span>"</code></div>
                             <div class="command-example"><code>open "<span data-command-url>shortcutcycle://disable-group?group=Browsers</span>"</code></div>
                             <div class="command-example"><code>open "<span data-command-url>shortcutcycle://toggle-group?group=Browsers</span>"</code></div>
-                            <p data-i18n-html="url.priority">Choose a group by UUID, index (starting at 1), or name, in that order of priority. Names ignore case and match the first group. Use <code>list-groups</code> to find IDs and indices.</p>
+                            <p data-i18n-html="url.priority">ShortcutCycle checks the UUID first, then the index (starting at 1), then the name. It uses the first matching name, ignoring case and accents. If several groups match, use a UUID or index from <code>list-groups</code>.</p>
                             <div class="command-example"><code>open "<span data-command-url>shortcutcycle://cycle?groupId=9B8E6AA2-3C63-4B63-BF8F-2D95B6E45D59</span>"</code></div>
                             <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>groupId (id) · index (groupindex) · group (name)</code></div>
                         </div>

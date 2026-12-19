@@ -241,13 +241,13 @@ open "shortcutcycle://import-settings?file=$HOME/Library/Containers/com.xcv58.Sh
 
 Commands that target groups can use:
 
-- `group=<name>` (alias: `name=<name>`, case-insensitive)
+- `group=<name>` or `name=<name>` (ignores case and accents)
 - `groupId=<uuid>` (alias: `id=<uuid>`)
 - `index=<1-based-index>` (alias: `groupindex=<1-based-index>`)
 
 Selector precedence: `groupId` > `index` > `group` (name).
 
-If multiple groups share the same name, `group=<name>` matches the first one in the list. Use `groupId` or `index` to target a specific group unambiguously. Run `list-groups` to see each group's UUID and index.
+ShortcutCycle selects the first matching group, even if a later name matches the spelling exactly. If `Café` appears before `Cafe`, then `group=Cafe` selects `Café`. When multiple groups match, use `groupId` or `index` from `list-groups` to target the intended group.
 
 ## x-callback style action path
 

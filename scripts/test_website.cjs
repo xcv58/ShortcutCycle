@@ -117,7 +117,7 @@ test('the homepage presents the examples, gallery, features, demo and help in or
     assert.ok(demo.search(storeTarget) > demo.indexOf('</video>'));
 });
 
-test('both homepage menus contain only the three section links', () => {
+test('both homepage menus link to the three focusable sections', () => {
     const home = pages['index.html'];
     const menus = [...home.matchAll(/<nav\b[^>]*>([\s\S]*?)<\/nav>/g)];
     assert.equal(menus.length, 2);
@@ -125,7 +125,8 @@ test('both homepage menus contain only the three section links', () => {
         const links = [...menu.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1]);
         assert.deepEqual(links, ['#demos', '#faq', '#url-scheme']);
         for (const link of links) {
-            assert.ok(home.includes('id="' + link.slice(1) + '"'));
+            const section = home.match(new RegExp(`<section [^>]*id="${link.slice(1)}"[^>]*>`));
+            assert.match(section?.[0] || '', /tabindex="-1"/, link);
         }
     }
 });
@@ -274,20 +275,25 @@ test('each export example explains its overwrite behavior before the command', (
 // Exercise the real startup and language request handling with a delayed locale response.
 async function loadReference({ initialHash = '', navigate, platform = 'iPhone' } = {}) {
     const location = new URL('https://s.jenny.media/?lang=ru' + initialHash);
+    const storage = new Map();
+    const localStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
     const window = Object.assign(new EventTarget(), {
-        location, ShortcutCyclePreferences: { ...preferences, readStorage: () => null },
+        location, ShortcutCyclePreferences: { ...preferences, readStorage: localStorage.getItem },
+        history: { replaceState(state, title, href) { location.href = href; } },
+        innerWidth: 1280, innerHeight: 700,
         matchMedia: () => ({ matches: false }),
         setTimeout, clearTimeout
     });
     const scrolled = [];
     const links = new Map();
+    const tips = new Map();
     const home = pages['index.html'];
     const examples = [...home.matchAll(/<span data-command-url>([^<]+)<\/span>/g)].map(([, url]) => ({
         textContent: url.replaceAll('&amp;', '&'),
-        replaceWith(link) { links.set(link.href, link['aria-describedby']); }
+        replaceWith(link) { links.set(link.href, link); }
     }));
     const control = Object.assign(new EventTarget(), {
-        dataset: {}, setAttribute() {}, getAttribute() {}
+        dataset: {}, classList: { add() {}, remove() {} }, setAttribute() {}, getAttribute() {}
     });
     const document = Object.assign(new EventTarget(), {
         currentScript: { src: new URL('assets/site.js', location).href },
@@ -296,9 +302,17 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone' }
             setAttribute(key, value) { this[key] = value; }
         }),
         getElementById(id) {
-            if (id.startsWith('tip-') && home.includes(`id="${id}"`)) return { id };
+            if (id.startsWith('tip-') && home.includes(`id="${id}"`)) {
+                if (!tips.has(id)) tips.set(id, {
+                    id, hidden: true, style: {}, getBoundingClientRect: () => ({ width: 320, height: 96 })
+                });
+                return tips.get(id);
+            }
             if (['faq', 'url-scheme'].includes(id)) {
-                return { matches: () => true, scrollIntoView: () => scrolled.push(id) };
+                return {
+                    matches: () => true, getBoundingClientRect: () => ({ top: 420 }),
+                    scrollIntoView: () => scrolled.push(id)
+                };
             }
             return ['language-announcement', 'language-status', 'backToTop', 'theme-toggle', 'theme-system'].includes(id)
                 ? control : null;
@@ -309,10 +323,11 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone' }
     let release;
     const response = new Promise(resolve => { release = resolve; });
     vm.runInNewContext(fs.readFileSync(path.join(root, 'docs/assets/site.js'), 'utf8'), {
-        window, document, location, URL, AbortController, CustomEvent, navigator: { platform, languages: ['ru'] },
+        window, document, location, localStorage, URL, AbortController, CustomEvent, navigator: { platform, languages: ['ru'] },
         requestAnimationFrame() {}, fetch: async url => {
-            if (url.pathname.endsWith('/ru.json')) await response;
-            return { ok: true, json: () => url.pathname.endsWith('/ru.json') ? locales.ru : locales.en };
+            const language = path.basename(url.pathname, '.json');
+            if (language !== 'en') await response;
+            return { ok: true, json: () => locales[language] };
         }
     });
     const loaded = new Promise(resolve => document.addEventListener('language-updated', resolve, { once: true }));
@@ -324,14 +339,44 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone' }
     });
     release();
     await loaded;
-    return { scrolled, links };
+    return { scrolled, links, tips, document, window, storage };
 }
 
 test('Mac export links use the correct tooltip for each destination and iPhone stays copy-only', async () => {
     const { links } = await loadReference({ platform: 'MacIntel' });
-    assert.equal(links.get('shortcutcycle://export-settings'), 'tip-export-settings');
-    assert.equal(links.get('shortcutcycle://export-settings?path=~/tmp/ShortcutCycle-Settings.json'), 'tip-export-settings-path');
+    assert.equal(links.get('shortcutcycle://export-settings')['aria-describedby'], 'tip-export-settings');
+    const explicit = links.get('shortcutcycle://export-settings?path=~/tmp/ShortcutCycle-Settings.json');
+    assert.equal(explicit['aria-describedby'], 'tip-export-settings-path');
     assert.equal((await loadReference()).links.size, 0);
+});
+
+test('keyboard tooltips survive focus before scrolling and stay dismissed after Escape', async () => {
+    const { document, window, links, tips } = await loadReference({ platform: 'MacIntel' });
+    const link = links.get('shortcutcycle://export-settings');
+    const tip = tips.get('tip-export-settings');
+    let top = window.innerHeight + 50;
+    link.getBoundingClientRect = () => ({ top, bottom: top + 20, height: 20, left: 10, width: 280 });
+    document.activeElement = link;
+    link.dispatchEvent(new Event('focus'));
+    assert.ok(tip.hidden);
+    top = 300;
+    window.dispatchEvent(new Event('scroll'));
+    assert.equal(tip.hidden, false);
+    document.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+    window.dispatchEvent(new Event('scroll'));
+    assert.ok(tip.hidden);
+});
+
+test('following a section link during startup preserves a pending language choice', async () => {
+    const { window, storage, scrolled } = await loadReference({ navigate(window, go) {
+        window.ShortcutCycleI18n.setLanguage('de');
+        go('#url-scheme');
+    } });
+    assert.equal(window.ShortcutCycleI18n.getLanguage(), 'de');
+    assert.equal(storage.get('shortcutcycle-language'), 'de');
+    assert.equal(window.location.search, '?lang=de');
+    assert.equal(window.location.hash, '#url-scheme');
+    assert.deepEqual(scrolled, ['url-scheme']);
 });
 
 test('a delayed translation preserves bookmarks and the latest section selected during loading', async () => {
@@ -349,6 +394,24 @@ test('a delayed translation preserves bookmarks and the latest section selected 
         window.dispatchEvent(new Event('wheel'));
     } });
     assert.deepEqual(manual.scrolled, []);
+});
+
+test('menu layout changes keep the section aligned until the user moves on', async () => {
+    const { window, document, scrolled } = await loadReference({ navigate: (_, go) => go('#faq') });
+    document.dispatchEvent(new Event('header-layout-changed'));
+    assert.deepEqual(scrolled, ['faq', 'faq']);
+    window.dispatchEvent(new Event('wheel'));
+    document.dispatchEvent(new Event('header-layout-changed'));
+    assert.deepEqual(scrolled, ['faq', 'faq']);
+});
+
+test('group selection guidance covers accent-insensitive matches in the English fallback and reference', () => {
+    const guidance = locales.en['url.priority'];
+    assert.ok(pages['index.html'].includes(`data-i18n-html="url.priority">${guidance}</p>`));
+    assert.match(guidance, /first matching name.*case and accents/);
+    assert.match(guidance, /UUID or index from <code>list-groups<\/code>/);
+    const reference = fs.readFileSync(path.join(root, 'URL_SCHEME.md'), 'utf8');
+    assert.ok(reference.includes('`group=Cafe` selects `Café`'));
 });
 
 test('the static URL reference covers every documented command with parser-tested examples', () => {

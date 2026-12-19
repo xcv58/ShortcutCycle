@@ -101,7 +101,7 @@
   "url.restoreTip": "確認後，ShortcutCycle 會以備份中的內容取代目前的群組和設定。",
   "url.switch": "切換 App 和選取群組",
   "url.target": "將 <code>Browsers</code> 換成你的群組名稱。只有 <code>cycle</code> 可以省略群組。它會使用目前選取的群組。如果該群組已停用，則使用第一個已啟用的群組。",
-  "url.priority": "可依 UUID、索引（從 1 開始）或名稱指定群組，優先順序如上。名稱不區分大小寫，若有同名群組則取第一個。使用 <code>list-groups</code> 查看各群組的 ID 和索引。",
+  "url.priority": "ShortcutCycle 依序檢查 UUID、索引（從 1 開始）和名稱。依名稱搜尋時，會忽略大小寫和重音符號，選取第一個符合的群組。若有多個群組符合，請使用 <code>list-groups</code> 列出的 UUID 或索引。",
   "url.aliases": "別名",
   "url.edit": "編輯群組和 App",
   "url.position": "建立群組時請提供名稱。重新命名或移動群組時，請指定新名稱或位置。位置從 1 開始，若超出範圍則將群組移到最後。",

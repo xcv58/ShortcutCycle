@@ -106,7 +106,7 @@
   "url.restoreTip": "Dopo la conferma, ShortcutCycle sostituisce i gruppi e le impostazioni con quelli del backup.",
   "url.switch": "Passare da un’app all’altra e selezionare gruppi",
   "url.target": "Sostituisci <code>Browsers</code> con il nome del gruppo. Solo <code>cycle</code> consente di omettere il gruppo. In questo caso usa il gruppo selezionato se attivo, altrimenti il primo gruppo attivo.",
-  "url.priority": "L’UUID ha la precedenza sull’indice (a partire da 1), che a sua volta precede il nome. Viene scelto il primo nome corrispondente senza distinguere tra maiuscole e minuscole. Usa <code>list-groups</code> per trovare ID e indici.",
+  "url.priority": "ShortcutCycle controlla prima l’UUID, poi l’indice (a partire da 1) e infine il nome. Usa il primo nome corrispondente, ignorando maiuscole, minuscole e accenti. Se più gruppi corrispondono, usa l’UUID o l’indice indicato da <code>list-groups</code>.",
   "url.aliases": "Alias",
   "url.edit": "Modificare gruppi e app",
   "url.position": "Dai un nome al nuovo gruppo. Per rinominare o spostare un gruppo, indica il nuovo nome o la posizione. Le posizioni partono da 1. Un valore troppo alto sposta il gruppo alla fine.",

@@ -46,7 +46,7 @@ const languageStorageKey = 'shortcutcycle-language';
 let isScreenshotThemeOverridden = false;
 let currentLanguage = 'en';
 let languageRequest = 0;
-let restoreSection;
+let languageChoicePending = false;
 const pendingLanguages = new Map();
 
 const translations = {};
@@ -182,11 +182,8 @@ async function setLanguage(language, options = {}) {
     let normalizedLanguage = normalizeLanguage(language) || 'en';
     const { persist = false, announce = false } = options;
     const request = ++languageRequest;
+    languageChoicePending = persist;
     const needsLoading = !translations.en || !translations[normalizedLanguage];
-    if (needsLoading && urlReference && !restoreSection) {
-        // Only a first visit should start from a bookmark. Later loads follow new navigation.
-        restoreSection = trackSectionNavigation(request === 1 ? location.hash : '');
-    }
     let failureMessage = '';
     showLanguageStatus(needsLoading ? translateText('language.loading') || 'Loading translation…' : '', needsLoading);
     if (needsLoading) languageAnnouncement.textContent = languageStatus.textContent;
@@ -226,9 +223,8 @@ async function setLanguage(language, options = {}) {
     } finally {
         // An older request must not clear the latest choice's loading feedback.
         if (request === languageRequest) {
+            languageChoicePending = false;
             showLanguageStatus(failureMessage);
-            restoreSection?.();
-            restoreSection = null;
         }
     }
 }
@@ -396,7 +392,14 @@ function enableCommandLinks() {
     function positionTip() {
         if (!activeLink) return;
         const rect = activeLink.getBoundingClientRect();
-        if (!rect.height || rect.bottom < 0 || rect.top > window.innerHeight) return hideTip();
+        if (!rect.height) return hideTip();
+        if (rect.bottom < 0 || rect.top > window.innerHeight) {
+            // WebKit can focus a link before scrolling it into view. Keep it for the scroll event.
+            if (document.activeElement !== activeLink) return hideTip();
+            activeTip.hidden = true;
+            return;
+        }
+        activeTip.hidden = false;
         const above = rect.top - 16;
         const below = window.innerHeight - rect.bottom - 16;
         activeTip.style.maxHeight = `${Math.max(48, above, below)}px`;
@@ -431,7 +434,6 @@ function enableCommandLinks() {
             hideTip();
             activeLink = link;
             activeTip = tip;
-            tip.hidden = false;
             tip.scrollTop = 0;
             positionTip();
         }
@@ -486,34 +488,40 @@ function refreshLanguagePreference() {
     else updateInternalLanguageLinks();
 }
 window.addEventListener('pageshow', event => { if (event.persisted) refreshLanguagePreference(); });
-window.addEventListener('popstate', refreshLanguagePreference);
+window.addEventListener('popstate', () => {
+    // Fragment navigation can fire before the language picker has saved its new value.
+    if (!languageChoicePending) refreshLanguagePreference();
+});
 window.addEventListener('storage', event => {
     if (event.key === languageStorageKey || event.key === null) refreshLanguagePreference();
 });
 
-// Translation can change the height of every section above a bookmark or a newly chosen link.
-function trackSectionNavigation(hash) {
-    const pending = new AbortController();
-    const options = { passive: true, signal: pending.signal };
+// A translation or menu layout change can move a section after fragment navigation.
+// Stop realigning as soon as the reader interacts with the page again.
+function trackSectionNavigation() {
+    let hash = location.hash;
     for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
-        window.addEventListener(event, () => { hash = ''; }, options);
+        window.addEventListener(event, () => { hash = ''; }, { passive: true });
     }
-    window.addEventListener('hashchange', () => { hash = location.hash; }, options);
+    window.addEventListener('hashchange', () => { hash = location.hash; });
     // Repeated clicks on the current fragment do not fire hashchange.
     document.addEventListener('click', event => {
         if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        const link = event.target.closest('a[href^="#"]');
+        const link = event.target.closest?.('a[href^="#"]');
         if (link) hash = link.hash;
-    }, options);
+    });
 
-    return () => {
-        pending.abort();
+    function alignSection() {
         if (!hash || location.hash !== hash) return;
         const section = document.getElementById(hash.slice(1));
-        if (section?.matches('.homepage main > section')) section.scrollIntoView({ behavior: 'instant' });
-    };
+        if (!section?.matches('.homepage main > section') || Math.abs(section.getBoundingClientRect().top) < 1) return;
+        section.scrollIntoView({ behavior: 'instant' });
+    }
+    document.addEventListener('language-updated', alignSection);
+    document.addEventListener('header-layout-changed', alignSection);
 }
 
+if (urlReference) trackSectionNavigation();
 setLanguage(initialLanguagePreference, { persist: false, announce: false });
 
 languageSelects.forEach(select => {
