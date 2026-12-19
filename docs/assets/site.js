@@ -157,10 +157,6 @@ function applyTranslations() {
         element.setAttribute('alt', translateText(element.dataset.i18nAlt));
     });
 
-    document.querySelectorAll('[data-i18n-data-tooltip]').forEach((element) => {
-        element.setAttribute('data-tooltip', translateText(element.dataset.i18nDataTooltip));
-    });
-
     updateFaqToggleLabel();
     updateControls(html.dataset.theme || 'system');
     updateScreenshotLabels();
@@ -485,14 +481,16 @@ window.addEventListener('storage', event => {
 const initialTranslation = setLanguage(initialLanguagePreference, { persist: false, announce: false });
 
 // Earlier sections can change height after the browser follows a bookmarked fragment.
-if (urlReference && location.hash === '#url-scheme') {
+const initialHash = location.hash;
+const initialSection = document.getElementById(initialHash.slice(1));
+if (initialSection?.matches('.homepage main > section')) {
     const pending = new AbortController();
     for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
         window.addEventListener(event, () => pending.abort(), { passive: true, signal: pending.signal });
     }
     initialTranslation.then(() => {
-        if (!pending.signal.aborted && location.hash === '#url-scheme') {
-            urlReference.scrollIntoView({ behavior: 'instant' });
+        if (!pending.signal.aborted && location.hash === initialHash) {
+            initialSection.scrollIntoView({ behavior: 'instant' });
         }
         pending.abort();
     });
@@ -595,13 +593,6 @@ if (galleryScroller && prevBtn && nextBtn) {
 // --- Back to Top Button ---
 const backToTopBtn = document.getElementById('backToTop');
 
-// Keep the floating control clear of the command text and Copy buttons on narrow screens.
-if (urlReference && 'IntersectionObserver' in window) {
-    new IntersectionObserver(([entry]) => {
-        backToTopBtn.classList.toggle('below-reference', entry.isIntersecting);
-    }).observe(urlReference);
-}
-
 window.addEventListener('scroll', () => {
     if (window.scrollY > 300) {
         backToTopBtn.classList.add('visible');
@@ -611,10 +602,7 @@ window.addEventListener('scroll', () => {
 });
 
 backToTopBtn.addEventListener('click', () => {
-    window.scrollTo({
-        top: 0,
-        behavior: 'smooth'
-    });
+    window.scrollTo({ top: 0 });
 });
 
 // Direct media links also work before the player is initialized.

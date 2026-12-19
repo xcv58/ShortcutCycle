@@ -91,13 +91,42 @@ test('the enlarged gallery uses the controls provided by the bundled stylesheet'
 
 test('shortcut examples match the groups in the screenshots', () => {
     const { groups } = captureReport;
+    const list = pages['index.html'].match(/<ul class="shortcut-examples">([\s\S]*?)<\/ul>/)[1];
+    const examples = [...list.matchAll(/<kbd[^>]*>(.*?)<\/kbd>\s*<strong[^>]*>(.*?)<\/strong>/g)];
+    assert.deepEqual(examples.map(([, shortcut, name]) => [shortcut, name]), Object.entries(groups));
     for (const [language, strings] of Object.entries(locales)) {
-        const example = strings['comparison.new.memoryBody'];
-        for (const [shortcut, name] of Object.entries(groups)) {
-            assert.ok(example.includes(shortcut) && example.includes(name), language);
-        }
         const faq = strings['faq.gettingStarted.createAnswer'];
         assert.ok(faq.includes('⌥1') && faq.includes(groups['⌥1']), language);
+    }
+});
+
+test('the homepage presents the examples, gallery, features, demo and help in order', () => {
+    const home = pages['index.html'];
+    const sections = [...home.matchAll(/<section\b[^>]*>[\s\S]*?<\/section>/g)].map(match => match[0]);
+    const headings = sections.map(section => section.match(/<h[12]\b[^>]*data-i18n="([^"]+)"/)[1]);
+    assert.deepEqual(headings, ['hero.title', 'examples.heading', 'gallery.label', 'features.heading',
+        'videos.title', 'faq.title', 'url.title']);
+    const [hero, , , features, demo, faq] = sections;
+    assert.match(hero, /macOS 14\+/);
+    assert.equal((features.match(/class="feature-card"/g) || []).length, 6);
+    assert.doesNotMatch(faq, /data-command-url|faq\.automation/);
+    const storeTarget = /<a href="(https:\/\/apps\.apple\.com\/app\/shortcutcycle\/id\d+[^"]*)"\s+class="cta-badge-link/;
+    assert.match(hero, storeTarget);
+    assert.match(demo, storeTarget);
+    assert.equal(hero.match(storeTarget)[1], demo.match(storeTarget)[1]);
+    assert.ok(demo.search(storeTarget) > demo.indexOf('</video>'));
+});
+
+test('both homepage menus contain only the three section links', () => {
+    const home = pages['index.html'];
+    const menus = [...home.matchAll(/<nav\b[^>]*>([\s\S]*?)<\/nav>/g)];
+    assert.equal(menus.length, 2);
+    for (const [, menu] of menus) {
+        const links = [...menu.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1]);
+        assert.deepEqual(links, ['#demos', '#faq', '#url-scheme']);
+        for (const link of links) {
+            assert.ok(home.includes('id="' + link.slice(1) + '"'));
+        }
     }
 });
 
@@ -181,7 +210,7 @@ test('automation links lead to the on-page reference in every language', () => {
     assert.match(home, /<section id="url-scheme"/);
     assert.doesNotMatch(home, /URL_SCHEME\.md/i);
     const links = [...home.matchAll(/<a\b[^>]*href="#url-scheme"[^>]*>/g)];
-    assert.equal(links.length, 4);
+    assert.equal(links.length, 3); // Desktop and compact navigation, plus the automation feature.
     for (const [link] of links) assert.doesNotMatch(link, /target=/);
     for (const [language, strings] of Object.entries(locales)) {
         assert.match(strings['features.automation.body'], /<a href="#url-scheme">/, language);
@@ -202,7 +231,7 @@ test('command links require a Mac, including when an iPad requests desktop pages
     }
 });
 
-test('FAQ and reference commands default to plain text and mark only app URLs for linking', () => {
+test('reference commands default to plain text and mark only app URLs for linking', () => {
     const home = pages['index.html'];
     assert.doesNotMatch(home, /href="shortcutcycle:/);
     assert.ok(home.includes(`<p data-i18n="url.copyOnly">${locales.en['url.copyOnly']}</p>`));
@@ -243,11 +272,25 @@ test('the static URL reference covers every documented command with parser-teste
     assert.ok(section.includes('shortcutcycle-dev://'));
 });
 
+test('every footer keeps the store, source, privacy and support links together', () => {
+    for (const [file, page] of Object.entries(pages)) {
+        const footer = page.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)[1];
+        const links = [...footer.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1]);
+        const base = file === 'index.html' ? '' : '../';
+        assert.deepEqual(links, [
+            'https://apps.apple.com/app/shortcutcycle/id6758281578?mt=12',
+            'https://github.com/xcv58/ShortcutCycle',
+            base + 'privacy/', base + 'support/'
+        ], file);
+    }
+});
+
 test('Privacy and Support navigation stays on the site from every page', () => {
     for (const [file, page] of Object.entries(pages)) {
         const links = [...page.matchAll(/<a\b([^>]+)>/g)].map(match => match[1]);
         for (const [key, destination] of Object.entries({
-            'nav.privacy': 'privacy', 'footer.privacyPolicy': 'privacy', 'nav.support': 'support'
+            'footer.privacyPolicy': 'privacy', 'nav.support': 'support',
+            ...(file === 'index.html' ? {} : { 'nav.privacy': 'privacy' })
         })) {
             const matching = links.filter(attributes => attributes.includes(`data-i18n="${key}"`));
             assert.ok(matching.length, `${file}: missing ${key} link`);
