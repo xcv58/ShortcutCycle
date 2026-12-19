@@ -175,6 +175,7 @@ open "shortcutcycle://flush-auto-save"
 open "shortcutcycle://restore-backup"
 open "shortcutcycle://restore-backup?index=2"
 open "shortcutcycle://restore-backup?name=backup%20checkpoint-42_537B401B-B5D0-4503-A7CD-FE6F8F42FA97.json"
+open "shortcutcycle://restore-backup?path=~/tmp/backup.json"
 open "shortcutcycle://restore-backup?path=$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/backup.json"
 open "shortcutcycle://restore-backup?file=$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/backup.json"
 ```
@@ -218,6 +219,7 @@ open "shortcutcycle://set-setting?key=openAtLogin&value=true"
   - Optional: `path=<path>` or `file=<path>` (alias)
   - If omitted, exports to:
     - `$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/ShortcutCycle-Settings.json`
+  - Without a path, ShortcutCycle overwrites the default export file without asking. If you specify `path` or `file`, ShortcutCycle asks before replacing an existing file, even at the default location.
   - For URL automation in sandboxed builds, explicit export paths must be inside the app container.
 - `import-settings` (alias: `import`)
   - Required: `path=<absolute-path-or-file-url>` or `file=<...>`
@@ -227,6 +229,8 @@ Examples:
 
 ```bash
 open "shortcutcycle://export-settings"
+open "shortcutcycle://export-settings?path=~/tmp/ShortcutCycle-Settings.json"
+open "shortcutcycle://import-settings?path=~/tmp/ShortcutCycle-Settings.json"
 open "shortcutcycle://export-settings?path=$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/ShortcutCycle-Settings.json"
 open "shortcutcycle://import-settings?path=$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/ShortcutCycle-Settings.json"
 open "shortcutcycle://export-settings?file=$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/ShortcutCycle-Settings.json"
@@ -237,13 +241,13 @@ open "shortcutcycle://import-settings?file=$HOME/Library/Containers/com.xcv58.Sh
 
 Commands that target groups can use:
 
-- `group=<name>` (alias: `name=<name>`, case-insensitive)
+- `group=<name>` or `name=<name>` (ignores case and accents)
 - `groupId=<uuid>` (alias: `id=<uuid>`)
 - `index=<1-based-index>` (alias: `groupindex=<1-based-index>`)
 
 Selector precedence: `groupId` > `index` > `group` (name).
 
-If multiple groups share the same name, `group=<name>` matches the first one in the list. Use `groupId` or `index` to target a specific group unambiguously. Run `list-groups` to see each group's UUID and index.
+ShortcutCycle selects the first matching group, even if a later name matches the spelling exactly. If `Café` appears before `Cafe`, then `group=Cafe` selects `Café`. When multiple groups match, use `groupId` or `index` from `list-groups` to target the intended group.
 
 ## x-callback style action path
 
@@ -259,7 +263,7 @@ open "shortcutcycle://x-callback-url/enable-group?index=2"
 - `import-settings` and `restore-backup` replace current groups/settings immediately.
 - `delete-group`, `import-settings`, and `restore-backup` show a confirmation dialog before proceeding.
 - For URL automation in sandboxed builds, explicit file paths for `export-settings`, `import-settings`, and `restore-backup?path=...` must stay inside the app container.
-- Use absolute paths or `file://` URLs for file-based commands.
+- Use absolute paths, `file://` URLs, or paths beginning with `~/`. In a sandboxed build, ShortcutCycle expands `~/` to its container’s data folder. This works in browser links as well as quoted Terminal commands. Only a shell expands `$HOME`.
 - Relative paths may resolve from the app process working directory, which is not stable.
 - URL-encode special characters and spaces (for example, use `%20`).
 - Query commands (`list-groups`, `get-group`) write results asynchronously to `$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/shortcutcycle-result.json`. Use `sleep 0.5` before reading the file in scripts.

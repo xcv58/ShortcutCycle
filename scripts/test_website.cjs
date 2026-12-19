@@ -91,13 +91,43 @@ test('the enlarged gallery uses the controls provided by the bundled stylesheet'
 
 test('shortcut examples match the groups in the screenshots', () => {
     const { groups } = captureReport;
+    const list = pages['index.html'].match(/<ul class="shortcut-examples">([\s\S]*?)<\/ul>/)[1];
+    const examples = [...list.matchAll(/<kbd[^>]*>(.*?)<\/kbd>\s*<strong[^>]*>(.*?)<\/strong>/g)];
+    assert.deepEqual(examples.map(([, shortcut, name]) => [shortcut, name]), Object.entries(groups));
     for (const [language, strings] of Object.entries(locales)) {
-        const example = strings['comparison.new.memoryBody'];
-        for (const [shortcut, name] of Object.entries(groups)) {
-            assert.ok(example.includes(shortcut) && example.includes(name), language);
-        }
         const faq = strings['faq.gettingStarted.createAnswer'];
         assert.ok(faq.includes('⌥1') && faq.includes(groups['⌥1']), language);
+    }
+});
+
+test('the homepage presents the examples, gallery, features, demo and help in order', () => {
+    const home = pages['index.html'];
+    const sections = [...home.matchAll(/<section\b[^>]*>[\s\S]*?<\/section>/g)].map(match => match[0]);
+    const headings = sections.map(section => section.match(/<h[12]\b[^>]*data-i18n="([^"]+)"/)[1]);
+    assert.deepEqual(headings, ['hero.title', 'examples.heading', 'gallery.label', 'features.heading',
+        'videos.title', 'faq.title', 'url.title']);
+    const [hero, , , features, demo, faq] = sections;
+    assert.match(hero, /macOS 14\+/);
+    assert.equal((features.match(/class="feature-card"/g) || []).length, 6);
+    assert.doesNotMatch(faq, /data-command-url|faq\.automation/);
+    const storeTarget = /<a href="(https:\/\/apps\.apple\.com\/app\/shortcutcycle\/id\d+[^"]*)"\s+class="cta-badge-link/;
+    assert.match(hero, storeTarget);
+    assert.match(demo, storeTarget);
+    assert.equal(hero.match(storeTarget)[1], demo.match(storeTarget)[1]);
+    assert.ok(demo.search(storeTarget) > demo.indexOf('</video>'));
+});
+
+test('both homepage menus link to the three focusable sections', () => {
+    const home = pages['index.html'];
+    const menus = [...home.matchAll(/<nav\b[^>]*>([\s\S]*?)<\/nav>/g)];
+    assert.equal(menus.length, 2);
+    for (const [, menu] of menus) {
+        const links = [...menu.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1]);
+        assert.deepEqual(links, ['#demos', '#faq', '#url-scheme']);
+        for (const link of links) {
+            const section = home.match(new RegExp(`<section [^>]*id="${link.slice(1)}"[^>]*>`));
+            assert.match(section?.[0] || '', /tabindex="-1"/, link);
+        }
     }
 });
 
@@ -176,11 +206,355 @@ test('every language has complete copy and preserves markup, links, and literal 
     }
 });
 
+test('automation links lead to the on-page reference in every language', () => {
+    const home = pages['index.html'];
+    assert.match(home, /<section id="url-scheme"/);
+    assert.doesNotMatch(home, /URL_SCHEME\.md/i);
+    const links = [...home.matchAll(/<a\b[^>]*href="#url-scheme"[^>]*>/g)];
+    assert.equal(links.length, 3); // Desktop and compact navigation, plus the automation feature.
+    for (const [link] of links) assert.doesNotMatch(link, /target=/);
+    for (const [language, strings] of Object.entries(locales)) {
+        assert.match(strings['features.automation.body'], /<a href="#url-scheme">/, language);
+        assert.doesNotMatch(JSON.stringify(strings), /URL_SCHEME\.md/i, language);
+    }
+});
+
+test('command links require a Mac, including when an iPad requests desktop pages', () => {
+    assert.equal(preferences.isMac({ userAgentData: { platform: 'macOS' } }), true);
+    assert.equal(preferences.isMac({ platform: 'MacIntel', maxTouchPoints: 0 }), true);
+    assert.equal(preferences.isMac({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' }), true);
+    assert.equal(preferences.isMac({ platform: 'MacIntel', maxTouchPoints: 5,
+        userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' }), false);
+    assert.equal(preferences.isMac({ platform: 'MacIntel', userAgent: 'iPad Mobile' }), false);
+    assert.equal(preferences.isMac({ platform: 'MacIntel', userAgentData: { platform: 'Android' } }), false);
+    for (const platform of ['iPhone', 'iPad', 'Android', 'Win32', 'Linux x86_64', '']) {
+        assert.equal(preferences.isMac({ platform }), false, platform);
+    }
+});
+
+test('reference commands default to plain text and mark only app URLs for linking', () => {
+    const home = pages['index.html'];
+    assert.doesNotMatch(home, /href="shortcutcycle:/);
+    assert.ok(home.includes(`<p data-i18n="url.copyOnly">${locales.en['url.copyOnly']}</p>`));
+    assert.ok(home.includes(`<p data-i18n="url.intro" hidden>${locales.en['url.intro']}</p>`));
+    const examples = home.matchAll(/<div class="command-example">\s*<code>(.*?)<\/code>/g);
+    for (const [, example] of examples) {
+        if (example.startsWith('sleep ')) {
+            assert.doesNotMatch(example, /data-command-url/);
+            continue;
+        }
+        assert.match(example, /^open "<span data-command-url>shortcutcycle:\/\/[^<"\s]+<\/span>"$/);
+        assert.doesNotMatch(example, /\$HOME/);
+    }
+});
+
+test('command tooltips include permission guidance and describe destructive actions', () => {
+    for (const [name, key] of Object.entries({
+        open: 'url.open', 'delete-group': 'url.delete',
+        'export-settings': 'url.exportDefault', 'export-settings-path': 'url.exportPath',
+        'restore-backup': 'url.restoreTip', 'import-settings': 'url.importTip'
+    })) {
+        const tip = pages['index.html'].split(`id="tip-${name}" role="tooltip" hidden>`)[1]?.split('</div>')[0];
+        assert.ok(tip?.includes(locales.en[key]), name);
+        assert.ok(tip.includes(locales.en['url.permission']), name);
+    }
+});
+
+test('each export example explains its overwrite behavior before the command', () => {
+    const home = pages['index.html'];
+    for (const [key, suffix] of [['url.exportDefault', ''], ['url.exportPath', '?path=~/tmp/ShortcutCycle-Settings.json']]) {
+        const before = home.split(`<span data-command-url>shortcutcycle://export-settings${suffix}</span>`);
+        assert.equal(before.length, 2, key);
+        assert.ok(before[0].replace(/\s+/g, ' ').endsWith(
+            `data-i18n="${key}">${locales.en[key]}</p> <div class="command-example"><code>open "`), key);
+    }
+    assert.match(locales.en['url.exportDefault'], /overwrites .* without asking/);
+    assert.match(locales.en['url.exportPath'], /asks before replacing/);
+});
+
+// Exercise the real startup and language request handling with a delayed locale response.
+async function loadReference({ initialHash = '', navigate, platform = 'iPhone' } = {}) {
+    const location = new URL('https://s.jenny.media/?lang=ru' + initialHash);
+    const storage = new Map();
+    const localStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
+    const window = Object.assign(new EventTarget(), {
+        location, ShortcutCyclePreferences: { ...preferences, readStorage: localStorage.getItem },
+        history: { replaceState(state, title, href) { location.href = href; } },
+        innerWidth: 1280, innerHeight: 700,
+        matchMedia: () => ({ matches: false }),
+        setTimeout, clearTimeout
+    });
+    const scrolled = [];
+    const links = new Map();
+    const tips = new Map();
+    const home = pages['index.html'];
+    const examples = [...home.matchAll(/<span data-command-url>([^<]+)<\/span>/g)].map(([, url]) => ({
+        textContent: url.replaceAll('&amp;', '&'),
+        replaceWith(link) { links.set(link.href, link); }
+    }));
+    const control = Object.assign(new EventTarget(), {
+        dataset: {}, classList: { add() {}, remove() {} }, setAttribute() {}, getAttribute() {}
+    });
+    const document = Object.assign(new EventTarget(), {
+        currentScript: { src: new URL('assets/site.js', location).href },
+        documentElement: { ...control, dataset: { language: 'ru' } },
+        createElement: () => Object.assign(new EventTarget(), {
+            getAttribute(key) { return this[key]; },
+            closest(selector) {
+                if (selector === '.command-example') return this.row || this;
+                if (selector.startsWith('.command-example a')) return this;
+                return selector === '.homepage main > section[id]' ? this.section : null;
+            },
+            setAttribute(key, value) { this[key] = value; }
+        }),
+        getElementById(id) {
+            if (id.startsWith('tip-') && home.includes(`id="${id}"`)) {
+                if (!tips.has(id)) tips.set(id, {
+                    id, hidden: true, style: {}, getBoundingClientRect: () => ({ width: 320, height: 96 })
+                });
+                return tips.get(id);
+            }
+            if (['main-content', 'demos', 'faq', 'url-scheme'].includes(id)) {
+                return {
+                    id, focus() { document.activeElement = this; },
+                    matches: () => true, getBoundingClientRect: () => ({ top: 420 }),
+                    scrollIntoView: () => scrolled.push(id)
+                };
+            }
+            return ['language-announcement', 'language-status', 'backToTop', 'theme-toggle', 'theme-system'].includes(id)
+                ? control : null;
+        },
+        querySelectorAll: selector => selector === '[data-command-url]' ? examples : [],
+        querySelector: selector => selector === 'title' || selector.startsWith('[data-i18n=') ? control : null
+    });
+    let release;
+    const response = new Promise(resolve => { release = resolve; });
+    vm.runInNewContext(fs.readFileSync(path.join(root, 'docs/assets/site.js'), 'utf8'), {
+        window, document, location, localStorage, URL, AbortController, CustomEvent, navigator: { platform, languages: ['ru'] },
+        requestAnimationFrame() {}, fetch: async url => {
+            const language = path.basename(url.pathname, '.json');
+            if (language !== 'en') await response;
+            return { ok: true, json: () => locales[language] };
+        }
+    });
+    const loaded = new Promise(resolve => document.addEventListener('language-updated', resolve, { once: true }));
+    navigate?.(window, hash => {
+        window.dispatchEvent(new Event('pointerdown'));
+        changeFragment(window, hash);
+    });
+    release();
+    await loaded;
+    return { scrolled, links, tips, document, window, storage };
+}
+
+function changeFragment(window, hash) {
+    const oldURL = window.location.href;
+    window.location.hash = hash;
+    window.dispatchEvent(new Event('popstate'));
+    window.dispatchEvent(Object.assign(new Event('hashchange'), { oldURL, newURL: window.location.href }));
+}
+
+// The test DOM uses EventTarget, which does not bubble events from individual links.
+function dispatchFrom(document, target, type, values) {
+    const event = Object.assign(new Event(type), values);
+    Object.defineProperty(event, 'target', { value: target });
+    document.dispatchEvent(event);
+}
+
+test('Mac export links use the correct tooltip for each destination and iPhone stays copy-only', async () => {
+    const { links } = await loadReference({ platform: 'MacIntel' });
+    assert.equal(links.get('shortcutcycle://export-settings')['aria-describedby'], 'tip-export-settings');
+    const explicit = links.get('shortcutcycle://export-settings?path=~/tmp/ShortcutCycle-Settings.json');
+    assert.equal(explicit['aria-describedby'], 'tip-export-settings-path');
+    assert.equal((await loadReference()).links.size, 0);
+});
+
+test('keyboard tooltips survive focus before scrolling and stay dismissed after Escape', async () => {
+    const { document, window, links, tips } = await loadReference({ platform: 'MacIntel' });
+    const link = links.get('shortcutcycle://export-settings');
+    const tip = tips.get('tip-export-settings');
+    let top = window.innerHeight + 50;
+    link.getBoundingClientRect = () => ({ top, bottom: top + 20, height: 20, left: 10, width: 280 });
+    document.activeElement = link;
+    link.dispatchEvent(new Event('focus'));
+    assert.ok(tip.hidden);
+    top = 300;
+    window.dispatchEvent(new Event('scroll'));
+    assert.equal(tip.hidden, false);
+    document.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+    window.dispatchEvent(new Event('scroll'));
+    assert.ok(tip.hidden);
+});
+
+test('scrolling a different export under a stationary pointer preserves the keyboard warning', async () => {
+    const { document, window, links, tips } = await loadReference({ platform: 'MacIntel' });
+    const focused = links.get('shortcutcycle://export-settings');
+    const nearby = links.get('shortcutcycle://export-settings?path=~/tmp/ShortcutCycle-Settings.json');
+    const pointer = { clientX: 250, clientY: 481 };
+    dispatchFrom(document, { closest: () => null }, 'mousemove', pointer);
+    focused.getBoundingClientRect = () => ({ top: 360, bottom: 380, height: 20, left: 80, width: 280 });
+    nearby.getBoundingClientRect = () => ({ top: 470, bottom: 490, height: 20, left: 80, width: 420 });
+    document.activeElement = focused;
+    focused.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('scroll'));
+    nearby.dispatchEvent(new Event('mouseenter'));
+    dispatchFrom(document, nearby, 'mousemove', pointer);
+    assert.equal(tips.get('tip-export-settings').hidden, false);
+    assert.ok(tips.get('tip-export-settings-path').hidden);
+    dispatchFrom(document, nearby, 'mousemove', { ...pointer, clientX: 252 });
+    assert.ok(tips.get('tip-export-settings').hidden);
+    assert.equal(tips.get('tip-export-settings-path').hidden, false);
+});
+
+test('a tooltip below a URL clears the stacked Copy button', async () => {
+    const { document, window, links, tips } = await loadReference({ platform: 'MacIntel' });
+    window.innerWidth = 480;
+    const link = links.get('shortcutcycle://open-settings');
+    link.getBoundingClientRect = () => ({ top: 22, bottom: 40, height: 18, left: 90, width: 260 });
+    link.row = { getBoundingClientRect: () => ({ top: 8, bottom: 95 }) };
+    link.dispatchEvent(new Event('mouseenter'));
+    dispatchFrom(document, link, 'mousemove', { clientX: 150, clientY: 30 });
+    const tip = tips.get('tip-open');
+    assert.equal(tip.hidden, false);
+    assert.ok(parseFloat(tip.style.top) > link.row.getBoundingClientRect().bottom);
+});
+
+test('Back and Forward follow the original navigation link even after tabbing into Automation', async () => {
+    for (const compact of [false, true]) {
+        const { document, window, links } = await loadReference({ platform: 'MacIntel' });
+        function focus(options) {
+            assert.ok(options.preventScroll);
+            document.activeElement = this;
+        }
+        const menu = { focus, closest: () => null };
+        const header = {
+            querySelector(selector) {
+                if (selector === '.menu-toggle:not([hidden])') return compact ? menu : null;
+                return sources.find(link => selector === `a[href="${link.hash}"]`);
+            }
+        };
+        const sources = ['#faq', '#demos', '#url-scheme'].map(hash => ({
+            hash, focus,
+            closest(selector) {
+                if (selector === 'a[href^="#"]') return this;
+                return selector.includes('.site-header') ? header : null;
+            }
+        }));
+        for (const source of sources) {
+            document.activeElement = source;
+            dispatchFrom(document, source, 'click', { button: 0 });
+            changeFragment(window, source.hash);
+            window.dispatchEvent(new Event('wheel'));
+            document.activeElement = links.get('shortcutcycle://export-settings');
+            document.activeElement.section = document.getElementById('url-scheme');
+            changeFragment(window, '');
+            assert.equal(document.activeElement, compact ? menu : source, source.hash);
+            changeFragment(window, source.hash);
+            assert.equal(document.activeElement.id, source.hash.slice(1));
+        }
+    }
+});
+
+test('Back clears command focus when the fragment has no recorded source', async () => {
+    const { document, window, links } = await loadReference({ platform: 'MacIntel', initialHash: '#faq' });
+    document.activeElement = links.get('shortcutcycle://export-settings');
+    document.activeElement.section = document.getElementById('url-scheme');
+    changeFragment(window, '');
+    assert.equal(document.activeElement.id, 'main-content');
+    assert.match(pages['index.html'], /<main [^>]*id="main-content"[^>]*tabindex="-1"/);
+});
+
+test('following a section link during startup preserves a pending language choice', async () => {
+    const { window, storage, scrolled } = await loadReference({ navigate(window, go) {
+        window.ShortcutCycleI18n.setLanguage('de');
+        go('#url-scheme');
+    } });
+    assert.equal(window.ShortcutCycleI18n.getLanguage(), 'de');
+    assert.equal(storage.get('shortcutcycle-language'), 'de');
+    assert.equal(window.location.search, '?lang=de');
+    assert.equal(window.location.hash, '#url-scheme');
+    assert.deepEqual(scrolled, ['url-scheme']);
+});
+
+test('a delayed translation preserves bookmarks and the latest section selected during loading', async () => {
+    const bookmark = await loadReference({ initialHash: '#url-scheme' });
+    assert.deepEqual(bookmark.scrolled, ['url-scheme']);
+    const menu = await loadReference({ navigate: (_, go) => go('#url-scheme') });
+    assert.deepEqual(menu.scrolled, ['url-scheme']);
+    const latest = await loadReference({ navigate(_, go) {
+        go('#url-scheme');
+        go('#faq');
+    } });
+    assert.deepEqual(latest.scrolled, ['faq']);
+    const manual = await loadReference({ navigate(window, go) {
+        go('#url-scheme');
+        window.dispatchEvent(new Event('wheel'));
+    } });
+    assert.deepEqual(manual.scrolled, []);
+});
+
+test('menu layout changes keep the section aligned until the user moves on', async () => {
+    const { window, document, scrolled } = await loadReference({ navigate: (_, go) => go('#faq') });
+    document.dispatchEvent(new Event('header-layout-changed'));
+    assert.deepEqual(scrolled, ['faq', 'faq']);
+    window.dispatchEvent(new Event('wheel'));
+    document.dispatchEvent(new Event('header-layout-changed'));
+    assert.deepEqual(scrolled, ['faq', 'faq']);
+});
+
+test('a resize within desktop layout follows the selected section until manual scrolling', async () => {
+    const { window, scrolled } = await loadReference({ initialHash: '#url-scheme' });
+    window.innerWidth = 1512;
+    window.dispatchEvent(new Event('resize'));
+    assert.deepEqual(scrolled, ['url-scheme', 'url-scheme']);
+    window.dispatchEvent(new Event('wheel'));
+    window.innerWidth = 920;
+    window.dispatchEvent(new Event('resize'));
+    assert.equal(scrolled.length, 2);
+});
+
+test('group selection guidance covers accent-insensitive matches in the English fallback and reference', () => {
+    const guidance = locales.en['url.priority'];
+    assert.ok(pages['index.html'].includes(`data-i18n-html="url.priority">${guidance}</p>`));
+    assert.match(guidance, /first matching name.*case and accents/);
+    assert.match(guidance, /UUID or index from <code>list-groups<\/code>/);
+    const reference = fs.readFileSync(path.join(root, 'URL_SCHEME.md'), 'utf8');
+    assert.ok(reference.includes('`group=Cafe` selects `Café`'));
+});
+
+test('the static URL reference covers every documented command with parser-tested examples', () => {
+    const markdown = fs.readFileSync(path.join(root, 'URL_SCHEME.md'), 'utf8');
+    const section = pages['index.html'].match(/<section id="url-scheme"[\s\S]*?<\/section>/)[0];
+    // URLDocumentationTests runs the Markdown examples through ShortcutCycleURLParser.
+    const documented = new Set(markdown.match(/^open "shortcutcycle:\/\/[^"<]+"/gm));
+    const examples = [...section.matchAll(/<span data-command-url>(shortcutcycle:\/\/[^<]+)<\/span>/g)]
+        .map(([, url]) => `open "${url.replaceAll('&amp;', '&')}"`);
+    const action = command => command.match(/shortcutcycle:\/\/([^?"]+)/)[1];
+    for (const command of examples) assert.ok(documented.has(command), command);
+    assert.deepEqual(new Set(examples.map(action)), new Set([...documented].map(action)));
+    assert.ok(section.includes('shortcutcycle-result.json'));
+    assert.ok(section.includes('shortcutcycle-dev://'));
+});
+
+test('every footer keeps the store, source, privacy and support links together', () => {
+    for (const [file, page] of Object.entries(pages)) {
+        const footer = page.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)[1];
+        const links = [...footer.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1]);
+        const base = file === 'index.html' ? '' : '../';
+        assert.deepEqual(links, [
+            'https://apps.apple.com/app/shortcutcycle/id6758281578?mt=12',
+            'https://github.com/xcv58/ShortcutCycle',
+            base + 'privacy/', base + 'support/'
+        ], file);
+    }
+});
+
 test('Privacy and Support navigation stays on the site from every page', () => {
     for (const [file, page] of Object.entries(pages)) {
         const links = [...page.matchAll(/<a\b([^>]+)>/g)].map(match => match[1]);
         for (const [key, destination] of Object.entries({
-            'nav.privacy': 'privacy', 'footer.privacyPolicy': 'privacy', 'nav.support': 'support'
+            'footer.privacyPolicy': 'privacy', 'nav.support': 'support',
+            ...(file === 'index.html' ? {} : { 'nav.privacy': 'privacy' })
         })) {
             const matching = links.filter(attributes => attributes.includes(`data-i18n="${key}"`));
             assert.ok(matching.length, `${file}: missing ${key} link`);

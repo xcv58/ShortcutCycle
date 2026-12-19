@@ -74,7 +74,7 @@
     <script src="assets/navigation.js" defer></script>
 </head>
 
-<body class="preload">
+<body class="preload homepage">
 
     <!-- Skip Navigation for Accessibility -->
     <a href="#main-content" class="skip-link" data-i18n="a11y.skipToMain">Skip to main content</a>
@@ -88,10 +88,9 @@
             <div class="nav-wrapper desktop-controls">
                 <nav class="nav-links desktop-nav" role="navigation" aria-label="Main navigation"
                     data-i18n-aria-label="nav.mainLabel">
-                    <a href="privacy/" data-i18n="nav.privacy">Privacy</a>
-                    <a href="support/" data-i18n="nav.support">Support</a>
-                    <a href="https://github.com/xcv58/ShortcutCycle" target="_blank"
-                        rel="noopener noreferrer">GitHub</a>
+                    <a href="#demos" data-i18n="nav.demo">Demo</a>
+                    <a href="#faq" data-i18n="nav.faq">FAQ</a>
+                    <a href="#url-scheme" data-i18n="nav.automation">Automation</a>
                 </nav>
                 <label class="language-selector" hidden>
                     <svg class="language-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -144,10 +143,9 @@
             <div class="mobile-panel" id="mobile-navigation">
                 <nav class="nav-links mobile-nav" role="navigation" aria-label="Main navigation"
                     data-i18n-aria-label="nav.mainLabel">
-                    <a href="privacy/" data-i18n="nav.privacy">Privacy</a>
-                    <a href="support/" data-i18n="nav.support">Support</a>
-                    <a href="https://github.com/xcv58/ShortcutCycle" target="_blank"
-                        rel="noopener noreferrer">GitHub</a>
+                    <a href="#demos" data-i18n="nav.demo">Demo</a>
+                    <a href="#faq" data-i18n="nav.faq">FAQ</a>
+                    <a href="#url-scheme" data-i18n="nav.automation">Automation</a>
                 </nav>
                 <label class="language-selector" hidden>
                     <svg class="language-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -187,22 +185,14 @@
         <div role="status" aria-live="polite" aria-atomic="true" class="sr-only" id="theme-announcement"></div>
         <div role="status" aria-live="polite" aria-atomic="true" class="sr-only" id="language-announcement"></div>
 
-        <main id="main-content" role="main">
+        <main id="main-content" role="main" tabindex="-1">
 
             <section class="hero">
                 <h1 class="text-gradient" data-i18n="hero.title">Your apps, one shortcut away.</h1>
 
                 <div class="hero-split">
                     <div class="hero-text">
-                        <p class="hero-subtitle" data-i18n="hero.subtitle">Put the apps you use together into groups, then switch between them with a shortcut for each group.</p>
-                        <p class="hero-benefit">
-                            <span class="tooltip-trigger" tabindex="0" aria-describedby="hero-benefit-tooltip"
-                                data-tooltip="Dedicated shortcuts make familiar app groups easy to reach without scanning a long list."
-                                data-i18n="hero.benefitHighlight" data-i18n-data-tooltip="hero.benefitTooltipShort">
-                                Stay in your flow
-                            </span><span id="hero-benefit-tooltip" class="sr-only" data-i18n="hero.benefitTooltipLong">Dedicated
-                                shortcuts make familiar app groups easy to reach without scanning a long list.</span><span data-i18n="hero.benefitSuffix"> with familiar shortcuts for the apps you use together.</span>
-                        </p>
+                        <p class="hero-subtitle" data-i18n="hero.subtitle">Group the Mac apps you use together. Give each group one shortcut to cycle through its apps.</p>
                         <div class="cta-group">
                             <a href="https://apps.apple.com/app/shortcutcycle/id6758281578?mt=12"
                                 class="cta-badge-link cta-store-link" aria-label="Download ShortcutCycle on the App Store"
@@ -215,7 +205,10 @@
                                     aria-hidden="true" decoding="async">
                             </a>
                         </div>
-                        <p class="hero-purchase" data-i18n-html="hero.purchase">Pay <strong>US$3.99</strong> once and keep ShortcutCycle. No subscription and no recurring fees.</p>
+                        <p class="hero-purchase">
+                            <span data-i18n-html="hero.purchase"><strong>US$3.99</strong> one-time purchase</span>
+                            <bdi dir="ltr">macOS 14+</bdi>
+                        </p>
                     </div>
 
                     <div class="hero-video-container">
@@ -231,10 +224,33 @@
                         </div>
                     </div>
                 </div>
+            </section>
 
-                <div class="gallery-toolbar" id="screenshots">
-                    <span class="gallery-toolbar-label" data-i18n="gallery.label">Screenshots</span>
-                    <span class="gallery-toolbar-separator" aria-hidden="true"></span>
+            <section id="comparison" class="section section-divider" aria-labelledby="examples-heading">
+                <h2 id="examples-heading" data-i18n="examples.heading">How it works</h2>
+                <p class="section-subtitle" data-i18n="examples.description">Press a shortcut to switch to the next app in its group. Hold it to preview your choices.</p>
+                <ul class="shortcut-examples">
+                    <li>
+                        <kbd dir="ltr">⌥1</kbd>
+                        <strong lang="en">Browsers</strong>
+                        <span lang="en" dir="ltr">Chrome, Firefox, Safari</span>
+                    </li>
+                    <li>
+                        <kbd dir="ltr">⌥2</kbd>
+                        <strong lang="en">Writing</strong>
+                        <span data-i18n="examples.writing">Notes, Pages, TextEdit</span>
+                    </li>
+                    <li>
+                        <kbd dir="ltr">⌥3</kbd>
+                        <strong lang="en">Utilities</strong>
+                        <span data-i18n="examples.utilities">Terminal, Calculator, Preview</span>
+                    </li>
+                </ul>
+            </section>
+
+            <section id="screenshots" class="section section-divider" aria-labelledby="gallery-heading">
+                <div class="gallery-toolbar">
+                    <h2 id="gallery-heading" data-i18n="gallery.label">Screenshots</h2>
                     <div class="screenshot-theme-switch" role="group" aria-label="Screenshot Theme Toggle"
                         data-i18n-aria-label="gallery.themeGroupLabel">
                         <button id="screenshot-btn-light" class="screenshot-theme-btn" type="button"
@@ -290,7 +306,7 @@
                             data-dark-title="App switching preview, dark appearance" data-dark-alt="App switching preview, dark appearance">
                             <img src="assets/images/hud-light.webp"
                                 srcset="assets/images/hud-light-small.webp 900w, assets/images/hud-light.webp 1800w"
-                                sizes="(max-width: 900px) 100vw, 900px" width="900" height="562" alt="App switching preview, light appearance"
+                                sizes="(max-width: 900px) 100vw, (max-width: 1384px) calc((100vw - 192px) / 3), 398px" width="900" height="562" alt="App switching preview, light appearance"
                                 fetchpriority="high" decoding="async">
                         </a>
                         <a href="assets/images/hud-grid-light.webp"
@@ -306,7 +322,7 @@
                             data-dark-title="Grid View Dark" data-dark-alt="Grid View Dark">
                             <img src="assets/images/hud-grid-light.webp"
                                 srcset="assets/images/hud-grid-light-small.webp 900w, assets/images/hud-grid-light.webp 1800w"
-                                sizes="(max-width: 900px) 100vw, 900px" loading="lazy" width="900" height="562"
+                                sizes="(max-width: 900px) 100vw, (max-width: 1384px) calc((100vw - 192px) / 3), 398px" loading="lazy" width="900" height="562"
                                 alt="Grid View Light" decoding="async">
                         </a>
                         <a href="assets/images/general-light.webp" class="screenshot-frame screenshot-variant glightbox"
@@ -321,7 +337,7 @@
                             data-dark-title="General Settings Dark" data-dark-alt="General Settings Dark">
                             <img src="assets/images/general-light.webp"
                                 srcset="assets/images/general-light-small.webp 900w, assets/images/general-light.webp 1800w"
-                                sizes="(max-width: 900px) 100vw, 900px" loading="lazy" width="900" height="562"
+                                sizes="(max-width: 900px) 100vw, (max-width: 1384px) calc((100vw - 192px) / 3), 398px" loading="lazy" width="900" height="562"
                                 alt="General Settings Light" decoding="async">
                         </a>
                         <a href="assets/images/group-light.webp" class="screenshot-frame screenshot-variant glightbox"
@@ -336,7 +352,7 @@
                             data-dark-title="Group Settings Dark" data-dark-alt="Group Settings Dark">
                             <img src="assets/images/group-light.webp"
                                 srcset="assets/images/group-light-small.webp 900w, assets/images/group-light.webp 1800w"
-                                sizes="(max-width: 900px) 100vw, 900px" loading="lazy" width="900" height="562"
+                                sizes="(max-width: 900px) 100vw, (max-width: 1384px) calc((100vw - 192px) / 3), 398px" loading="lazy" width="900" height="562"
                                 alt="Group Settings Light" decoding="async">
                         </a>
                         <a href="assets/images/automatic-backups.webp"
@@ -353,7 +369,7 @@
                             data-dark-title="Automatic Backups Dark" data-dark-alt="Automatic Backups Dark">
                             <img src="assets/images/automatic-backups.webp"
                                 srcset="assets/images/automatic-backups-small.webp 900w, assets/images/automatic-backups.webp 1800w"
-                                sizes="(max-width: 900px) 100vw, 900px" loading="lazy" width="900" height="562"
+                                sizes="(max-width: 900px) 100vw, (max-width: 1384px) calc((100vw - 192px) / 3), 398px" loading="lazy" width="900" height="562"
                                 alt="Automatic Backups Light" decoding="async">
                         </a>
                         <a href="assets/images/menu-bar.webp"
@@ -370,7 +386,7 @@
                             data-dark-title="Menu Bar Dark" data-dark-alt="Menu Bar Dark">
                             <img src="assets/images/menu-bar.webp"
                                 srcset="assets/images/menu-bar-small.webp 900w, assets/images/menu-bar.webp 1800w"
-                                sizes="(max-width: 900px) 100vw, 900px" loading="lazy" width="900" height="562"
+                                sizes="(max-width: 900px) 100vw, (max-width: 1384px) calc((100vw - 192px) / 3), 398px" loading="lazy" width="900" height="562"
                                 alt="Menu Bar Light" decoding="async">
                         </a>
                     </div>
@@ -383,154 +399,48 @@
                 </div>
             </section>
 
-            <!-- Comparison Section -->
-            <section class="section section-divider" id="comparison">
-                <h2 style="text-align: center; font-size: 2.5rem; margin-bottom: 16px;"
-                    data-i18n="comparison.title">A shortcut for every part of your day</h2>
-                <p class="section-subtitle"
-                    style="max-width: 700px; margin: 0 auto 60px auto; color: var(--text-secondary); text-align: center; font-size: 1.1rem; line-height: 1.6;">
-                    <span data-i18n-html="comparison.subtitle">Keep the switching tools you already like. ShortcutCycle adds a <strong>familiar shortcut</strong> for each group of apps you use together, so you can return to the right task without searching.</span>
-                </p>
-                <div class="versus-grid">
-                    <!-- The Old Way -->
-                    <div class="versus-card old-way">
-                        <div class="versus-header">
-                            <h3 data-i18n="comparison.old.title">Search when you need it</h3>
-                            <p data-i18n="comparison.old.subtitle">Command+Tab • Window switchers • Launchers</p>
-                        </div>
-                        <ul class="versus-list">
-                            <li class="versus-item">
-                                <span class="versus-icon">🔍</span>
-                                <div class="versus-content">
-                                    <strong data-i18n="comparison.old.searchTitle">Great for discovery</strong>
-                                    <span data-i18n="comparison.old.searchBody">Browse everything that is open or type a
-                                        name when you are not sure where you are headed.</span>
-                                </div>
-                            </li>
-                            <li class="versus-item">
-                                <span class="versus-icon">🤯</span>
-                                <div class="versus-content">
-                                    <strong data-i18n="comparison.old.loadTitle">More choice each time</strong>
-                                    <span data-i18n="comparison.old.loadBody">Useful for an occasional jump, but doing the same task again still means looking through a list and choosing an app.</span>
-                                </div>
-                            </li>
-                            <li class="versus-item">
-                                <span class="versus-icon">🐌</span>
-                                <div class="versus-content">
-                                    <strong data-i18n="comparison.old.slowTitle">The path can change</strong>
-                                    <span data-i18n="comparison.old.slowBody">Window order, history, and search results
-                                        shift as your day moves on.</span>
-                                </div>
-                            </li>
-                        </ul>
-                    </div>
-
-                    <!-- ShortcutCycle -->
-                    <div class="versus-card new-way">
-                        <div class="card-badge" data-i18n="comparison.new.badge">For the apps you use together</div>
-                        <div class="versus-header">
-                            <h3 style="color: var(--accent);">ShortcutCycle</h3>
-                            <p data-i18n="comparison.new.subtitle">Dedicated shortcuts for app groups</p>
-                        </div>
-                        <ul class="versus-list">
-                            <li class="versus-item">
-                                <span class="versus-icon">⚡️</span>
-                                <div class="versus-content">
-                                    <strong data-i18n="comparison.new.memoryTitle">A familiar shortcut for each group</strong>
-                                    <span data-i18n="comparison.new.memoryBody">Try ⌥1 for Browsers, ⌥2 for Writing, and ⌥3 for Utilities.</span>
-                                </div>
-                            </li>
-                            <li class="versus-item">
-                                <span class="versus-icon">🎯</span>
-                                <div class="versus-content">
-                                    <strong data-i18n="comparison.new.scopeTitle">Only the apps that belong</strong>
-                                    <span data-i18n="comparison.new.scopeBody">Each shortcut switches within one group, keeping unrelated apps out of the way.</span>
-                                </div>
-                            </li>
-                            <li class="versus-item">
-                                <span class="versus-icon">🎹</span>
-                                <div class="versus-content">
-                                    <strong data-i18n="comparison.new.keyTitle">Tap or hold</strong>
-                                    <span data-i18n="comparison.new.keyBody">Tap to switch instantly, or hold for a quick
-                                        visual check.</span>
-                                </div>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-            </section>
-
             <section class="section section-divider" aria-labelledby="features-heading">
-                <h2 id="features-heading" class="sr-only" data-i18n="features.heading">Features</h2>
+                <h2 id="features-heading" data-i18n="features.heading">Features</h2>
                 <div class="features-grid">
                     <div class="feature-card">
-                        <span class="feature-icon">🎯</span>
-                        <h3 data-i18n="features.groups.title">Apps grouped by task</h3>
-                        <p data-i18n="features.groups.body">Put apps for coding, writing, or keeping in touch into separate groups. Switch only between the apps you need for that task.</p>
-                    </div>
-                    <div class="feature-card">
-                        <span class="feature-icon">⚡️</span>
+                        <span class="feature-icon" aria-hidden="true">⚡️</span>
                         <h3 data-i18n="features.switching.title">Instant Switching</h3>
                         <p data-i18n-html="features.switching.body">Tap to switch or hold to preview. Set a one-app
                             group to use running apps only, then use its shortcut to bring the app forward and hide it again.</p>
                     </div>
                     <div class="feature-card">
-                        <span class="feature-icon">👥</span>
+                        <span class="feature-icon" aria-hidden="true">👥</span>
                         <h3 data-i18n="features.profiles.title">Browser Profiles</h3>
                         <p data-i18n="features.profiles.body">When Chrome, Firefox, or Edge runs profiles as separate
                             instances, ShortcutCycle keeps work and personal profiles distinct.</p>
                     </div>
                     <div class="feature-card">
-                        <span class="feature-icon">✨</span>
-                        <h3 data-i18n="features.hud.title">Preview before switching</h3>
-                        <p data-i18n="features.hud.body">A simple preview shows the selected app before you switch, so you know where you are going.</p>
-                    </div>
-                    <div class="feature-card">
-                        <span class="feature-icon">💻</span>
-                        <h3 data-i18n="features.native.title">At Home on Your Mac</h3>
-                        <p data-i18n="features.native.body">Opens quickly, stays out of the Dock, and feels like part of macOS.
-                        </p>
-                    </div>
-                    <div class="feature-card">
-                        <span class="feature-icon">🚀</span>
+                        <span class="feature-icon" aria-hidden="true">🚀</span>
                         <h3 data-i18n="features.launch.title">Each Group, Your Way</h3>
                         <p data-i18n="features.launch.body">Choose whether a group includes only apps already open or can open the next app for you.</p>
                     </div>
                     <div class="feature-card">
-                        <span class="feature-icon">🔒</span>
+                        <span class="feature-icon" aria-hidden="true">🔒</span>
                         <h3 data-i18n="features.privacy.title">Private by Design</h3>
                         <p data-i18n="features.privacy.body">No analytics or tracking. Your groups and shortcuts stay on your Mac, and you can export a copy whenever you want.</p>
                     </div>
                     <div class="feature-card">
-                        <span class="feature-icon">🛟</span>
+                        <span class="feature-icon" aria-hidden="true">🛟</span>
                         <h3 data-i18n="features.backups.title">Automatic Backups</h3>
                         <p data-i18n="features.backups.body">ShortcutCycle quietly saves earlier setups, so an accidental change is easy to undo.</p>
                     </div>
                     <div class="feature-card">
-                        <span class="feature-icon">🤖</span>
+                        <span class="feature-icon" aria-hidden="true">🤖</span>
                         <h3 data-i18n="features.automation.title">Fits Your Automation</h3>
                         <p data-i18n-html="features.automation.body">Connect your groups to Apple Shortcuts, Alfred,
-                            Raycast, Keyboard Maestro, or shell scripts. <a
-                                href="https://github.com/xcv58/ShortcutCycle/blob/master/URL_SCHEME.md"
-                                target="_blank" rel="noopener noreferrer">Explore automation commands</a>.</p>
-                    </div>
-                    <div class="feature-card">
-                        <span class="feature-icon">🌍</span>
-                        <h3 data-i18n="features.global.title">Your Language, Built In</h3>
-                        <p data-i18n="features.global.body">Use ShortcutCycle in any of 15 supported languages.</p>
-                    </div>
-                    <div class="feature-card">
-                        <span class="feature-icon">♿️</span>
-                        <h3 data-i18n="features.accessibility.title">More Ways to Work</h3>
-                        <p data-i18n="features.accessibility.body">Works with VoiceOver, Voice Control, keyboard navigation, Reduce Motion, and your preferred appearance.</p>
+                            Raycast, Keyboard Maestro, or shell scripts. <a href="#url-scheme">Explore automation commands</a>.</p>
                     </div>
                 </div>
             </section>
 
             <!-- Video Demo Section -->
-            <section id="demos" class="section section-divider video-section" aria-labelledby="video-heading">
+            <section id="demos" class="section section-divider video-section" aria-labelledby="video-heading" tabindex="-1">
                 <h2 id="video-heading" data-i18n="videos.title">See It In Action</h2>
-                <p class="section-subtitle" data-i18n="videos.subtitle">From the first shortcut to your everyday switching rhythm</p>
 
                 <div class="video-preview" data-video-preview>
                     <img class="video-preview-poster" width="1920" height="1080" src="assets/images/featured-demo.webp" alt="" loading="lazy">
@@ -542,12 +452,23 @@
                         </span>
                     </a>
                 </div>
+                <div class="cta-group">
+                    <a href="https://apps.apple.com/app/shortcutcycle/id6758281578?mt=12"
+                        class="cta-badge-link cta-store-link" aria-label="Download ShortcutCycle on the App Store"
+                        data-i18n-aria-label="hero.appStoreAria">
+                        <img src="assets/images/app-store-badge-light.svg"
+                            class="cta-store-badge cta-store-badge-light" width="180" height="60"
+                            alt="Download on the App Store" data-i18n-alt="hero.appStoreAlt" decoding="async">
+                        <img src="assets/images/app-store-badge-dark.svg"
+                            class="cta-store-badge cta-store-badge-dark" width="180" height="60" alt=""
+                            aria-hidden="true" decoding="async">
+                    </a>
+                </div>
             </section>
 
             <!-- FAQ Section -->
-            <section class="section section-divider" id="faq">
-                <h2 style="text-align: center; font-size: 2.5rem; margin-bottom: 30px;" data-i18n="faq.title">
-                    Frequently Asked Questions</h2>
+            <section class="section section-divider" id="faq" aria-labelledby="faq-heading" tabindex="-1">
+                <h2 id="faq-heading" data-i18n="faq.title">Frequently Asked Questions</h2>
                 <div class="faq-toggle-container">
                     <button id="faq-toggle-btn" class="faq-toggle-btn" onclick="toggleAllFAQ()" data-i18n="faq.expandAll">Expand All</button>
                 </div>
@@ -570,71 +491,6 @@
                         <details class="faq-item">
                             <summary data-i18n="faq.gettingStarted.closedAppQuestion">What happens if an app isn't open?</summary>
                             <p data-i18n-html="faq.gettingStarted.closedAppAnswer">The group's mode decides. <strong>Running Apps Only</strong> skips closed apps while any group app is running; if none are running, it launches the first app. <strong>All Apps</strong> launches a closed app when selected.</p>
-                        </details>
-                    </div>
-
-                    <div class="faq-group">
-                        <h3 class="faq-group-title" data-i18n="faq.automation.title">Automation</h3>
-                        <details class="faq-item">
-                            <summary data-i18n="faq.automation.toolsQuestion">Can I automate ShortcutCycle with Shortcuts, Alfred, or Raycast?</summary>
-                            <p class="faq-answer-intro" data-i18n-html="faq.automation.toolsAnswerIntro">Yes. Connect a
-                                group to the automation tools you already use. For example:</p>
-                            <div class="faq-command-list">
-                                <div class="faq-command">
-                                    <code>open "shortcutcycle://cycle?group=Browsers"</code>
-                                    <button class="copy-command-btn" type="button"
-                                        data-copy-text='open "shortcutcycle://cycle?group=Browsers"' data-i18n="actions.copy">Copy</button>
-                                </div>
-                            </div>
-                            <p class="faq-answer-tail"><a
-                                    href="https://github.com/xcv58/ShortcutCycle/blob/master/URL_SCHEME.md"
-                                    target="_blank" rel="noopener noreferrer"
-                                    data-i18n="faq.automation.docsLink">Explore all automation commands</a>.</p>
-                        </details>
-
-                        <details class="faq-item">
-                            <summary data-i18n="faq.automation.openQuestion">Can automation open Settings or my backups?</summary>
-                            <p class="faq-answer-intro" data-i18n-html="faq.automation.openAnswerIntro">Yes. Use these commands:</p>
-                            <div class="faq-command-list">
-                                <div class="faq-command">
-                                    <code>open "shortcutcycle://open-settings?tab=groups"</code>
-                                    <button class="copy-command-btn" type="button"
-                                        data-copy-text='open "shortcutcycle://open-settings?tab=groups"' data-i18n="actions.copy">Copy</button>
-                                </div>
-                                <div class="faq-command">
-                                    <code>open "shortcutcycle://open-settings?tab=general"</code>
-                                    <button class="copy-command-btn" type="button"
-                                        data-copy-text='open "shortcutcycle://open-settings?tab=general"' data-i18n="actions.copy">Copy</button>
-                                </div>
-                                <div class="faq-command">
-                                    <code>open "shortcutcycle://open-backup-browser"</code>
-                                    <button class="copy-command-btn" type="button"
-                                        data-copy-text='open "shortcutcycle://open-backup-browser"' data-i18n="actions.copy">Copy</button>
-                                </div>
-                            </div>
-                            <p class="faq-answer-tail"><a
-                                    href="https://github.com/xcv58/ShortcutCycle/blob/master/URL_SCHEME.md"
-                                    target="_blank" rel="noopener noreferrer"
-                                    data-i18n="faq.automation.docsLink">Explore all automation commands</a>.</p>
-                        </details>
-
-                        <details class="faq-item">
-                            <summary data-i18n="faq.automation.importQuestion">Can I automate setup transfers or backup restores?</summary>
-                            <p class="faq-answer-intro" data-i18n="faq.automation.importAnswerIntro">Yes. Automation can
-                                save or load a setup and bring back a backup. For example:</p>
-                            <div class="faq-command-list">
-                                <div class="faq-command">
-                                    <code>open "shortcutcycle://restore-backup?index=2"</code>
-                                    <button class="copy-command-btn" type="button"
-                                        data-copy-text='open "shortcutcycle://restore-backup?index=2"' data-i18n="actions.copy">Copy</button>
-                                </div>
-                            </div>
-                            <p class="faq-answer-tail"><span data-i18n="faq.automation.importAnswerTail">ShortcutCycle
-                                    checks an incoming setup before replacing anything. If it cannot be used safely,
-                                    your current groups and settings stay unchanged.</span>
-                                <a href="https://github.com/xcv58/ShortcutCycle/blob/master/URL_SCHEME.md" target="_blank"
-                                    rel="noopener noreferrer" data-i18n="faq.automation.docsLink">Explore all automation commands</a>.
-                            </p>
                         </details>
                     </div>
 
@@ -685,7 +541,165 @@
                     </div>
                 </div>
             </section>
+
+            <section id="url-scheme" class="section section-divider" aria-labelledby="url-heading" tabindex="-1">
+                <div class="url-reference">
+                    <h2 id="url-heading" data-i18n="url.title">URL Scheme Reference</h2>
+                    <p data-i18n="url.copyOnly">ShortcutCycle is available only on macOS. Copy these commands to use them on your Mac.</p>
+                    <p data-i18n="url.intro" hidden>Click a URL to run it in ShortcutCycle. Your browser or macOS may ask for permission to open the app. Some commands change groups or settings immediately.</p>
+                    <div class="command-example"><code>open "<span data-command-url>shortcutcycle://open-settings</span>"</code></div>
+                    <details>
+                        <summary>
+                            <span data-i18n="url.switch">Switch apps and select groups</span>
+                            <code>cycle · select-group</code>
+                        </summary>
+                        <div class="reference-body">
+                            <p data-i18n-html="url.target">Replace <code>Browsers</code> with your group name. Only <code>cycle</code> can omit the group. It uses the selected group if enabled, then the first enabled group.</p>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://cycle?group=Browsers</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://select-group?index=1</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://enable-group?group=Browsers</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://disable-group?group=Browsers</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://toggle-group?group=Browsers</span>"</code></div>
+                            <p data-i18n-html="url.priority">ShortcutCycle checks the UUID first, then the index (starting at 1), then the name. It uses the first matching name, ignoring case and accents. If several groups match, use a UUID or index from <code>list-groups</code>.</p>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://cycle?groupId=9B8E6AA2-3C63-4B63-BF8F-2D95B6E45D59</span>"</code></div>
+                            <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>groupId (id) · index (groupindex) · group (name)</code></div>
+                        </div>
+                    </details>
+                    <details>
+                        <summary>
+                            <span data-i18n="url.edit">Edit groups and apps</span>
+                            <code>create-group · add-app</code>
+                        </summary>
+                        <div class="reference-body">
+                            <p data-i18n="url.position">Give a new group a name. To rename or move an existing group, specify the new name or position. Positions start at 1. A position past the end moves the group to the bottom.</p>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://create-group?name=Editors</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://rename-group?group=Browsers&amp;newName=Web</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://reorder-group?group=Web&amp;position=1</span>"</code></div>
+                            <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>name (group) · newName (to) · position (to)</code></div>
+                            <p data-i18n="url.bundle">Use the bundle ID of an installed app. Adding the same app twice leaves the group unchanged.</p>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://add-app?group=Editors&amp;bundleId=com.microsoft.VSCode</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://remove-app?group=Browsers&amp;bundleId=com.google.Chrome</span>"</code></div>
+                            <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>bundleId (app, bundle)</code></div>
+                            <p class="reference-warning" data-i18n="url.delete">ShortcutCycle asks before deleting a group and its shortcut.</p>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://delete-group?group=Editors</span>"</code></div>
+                        </div>
+                    </details>
+                    <details>
+                        <summary>
+                            <span data-i18n="url.query">Read group data as JSON</span>
+                            <code>list-groups · get-group</code>
+                        </summary>
+                        <div class="reference-body">
+                            <p data-i18n-html="url.results">List all groups or get one group with its apps and their bundle IDs. Both commands write to the same file asynchronously and ignore <code>output</code>. Wait for the file to update before reading it.</p>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://list-groups</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://get-group?group=Browsers</span>"</code></div>
+                            <div class="command-example"><code>sleep 0.5 &amp;&amp; cat "$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/shortcutcycle-result.json"</code></div>
+                            <p data-i18n="url.sample">Example result</p>
+                            <pre><code>{
+  "command": "list-groups",
+  "success": true,
+  "data": [{
+    "id": "9B8E6AA2-3C63-4B63-BF8F-2D95B6E45D59",
+    "name": "Browsers",
+    "isEnabled": true,
+    "appCount": 3,
+    "index": 1
+  }]
+}</code></pre>
+                        </div>
+                    </details>
+                    <details>
+                        <summary>
+                            <span data-i18n="url.navigate">Open settings and backups</span>
+                            <code>open-settings · open-backup-browser</code>
+                        </summary>
+                        <div class="reference-body">
+                            <p data-i18n-html="url.tabs">Omit <code>tab</code> to open Settings without switching tabs. For the backup browser, you can also use <code>section</code>, <code>panel</code> or <code>view</code>.</p>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://open-settings?tab=groups</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://open-settings?tab=general</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://open-backup-browser</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://open-settings?tab=backup</span>"</code></div>
+                            <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>open-settings (settings) · open-backup-browser (backup-browser, automatic-backups)</code></div>
+                            <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>groups (group) · general (app, application) · backup (backups, backup-browser, automatic-backups)</code></div>
+                        </div>
+                    </details>
+                    <details>
+                        <summary>
+                            <span data-i18n="url.settings">Change settings</span>
+                            <code>set-setting</code>
+                        </summary>
+                        <div class="reference-body">
+                            <p data-i18n-html="url.keys">Supply both <code>key</code> and <code>value</code>. Case doesn’t matter. The first three settings accept any of the on or off values below.</p>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://set-setting?key=showHUD&amp;value=true</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://set-setting?key=showShortcutInHUD&amp;value=false</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://set-setting?key=openAtLogin&amp;value=true</span>"</code></div>
+                            <div class="reference-values"><span data-i18n="url.on">On</span> <code>1 · true · yes · on · enabled</code></div>
+                            <div class="reference-values"><span data-i18n="url.off">Off</span> <code>0 · false · no · off · disabled</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://set-setting?key=appTheme&amp;value=dark</span>"</code></div>
+                            <div class="reference-values"><code>appTheme</code> <code>system (default) · light · dark</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://set-setting?key=selectedLanguage&amp;value=ja</span>"</code></div>
+                            <div class="reference-values"><code>selectedLanguage</code> <code>system · en · de · fr · es · ja · pt-BR · zh-Hans · zh-Hant · it · ko · ar · nl · pl · tr · ru</code></div>
+                            <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>key (name) · value (v) · showHUD (hud) · showShortcutInHUD (hudShortcut, showShortcut) · openAtLogin (launchAtLogin) · appTheme (theme, appearance) · selectedLanguage (language)</code></div>
+                        </div>
+                    </details>
+                    <details>
+                        <summary>
+                            <span data-i18n="url.backups">Back up and restore</span>
+                            <code>backup · restore-backup</code>
+                        </summary>
+                        <div class="reference-body">
+                            <p data-i18n="url.save">Create a backup or save pending changes immediately. Switching apps alone doesn’t create a new backup.</p>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://backup</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://flush-auto-save</span>"</code></div>
+                            <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>flush-auto-save (flush-auto-backup, trigger-auto-save, trigger-auto-backup, autosave)</code></div>
+                            <p class="reference-warning" data-i18n="url.confirm">Importing or restoring replaces your current groups and settings after you confirm.</p>
+                            <p data-i18n-html="url.restore">Without a selector, ShortcutCycle restores the latest backup. It checks the path first, then the filename, then the index (1 is newest). Use the full filename, including its unique ID, without slashes or <code>..</code>.</p>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://restore-backup</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://restore-backup?index=2</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://restore-backup?name=backup%20checkpoint-42_537B401B-B5D0-4503-A7CD-FE6F8F42FA97.json</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://restore-backup?path=~/tmp/backup.json</span>"</code></div>
+                            <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>restore-backup (restore) · path (file) · index (backupindex)</code></div>
+                        </div>
+                    </details>
+                    <details>
+                        <summary>
+                            <span data-i18n="url.files">Import and export settings</span>
+                            <code>export-settings · import-settings</code>
+                        </summary>
+                        <div class="reference-body">
+                            <p data-i18n-html="url.paths">Export uses the file shown below by default. Import requires a path. For export, import and restore, use an absolute path or a <code>file://</code> URL inside the app container. In these URLs, <code>~/</code> points to the app’s data folder.</p>
+                            <p class="reference-warning" data-i18n="url.exportDefault">Without a path, ShortcutCycle overwrites the default export file without asking.</p>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://export-settings</span>"</code></div>
+                            <p data-i18n="url.exportPath">With a path, ShortcutCycle asks before replacing an existing file.</p>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://export-settings?path=~/tmp/ShortcutCycle-Settings.json</span>"</code></div>
+                            <p class="reference-warning" data-i18n="url.confirm">Importing or restoring replaces your current groups and settings after you confirm.</p>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://import-settings?path=~/tmp/ShortcutCycle-Settings.json</span>"</code></div>
+                            <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>export-settings (export) · import-settings (import) · path (file)</code></div>
+                        </div>
+                    </details>
+                    <details>
+                        <summary>
+                            <span data-i18n="url.format">URL format and debug builds</span>
+                            <code>x-callback-url · shortcutcycle-dev</code>
+                        </summary>
+                        <div class="reference-body">
+                            <code>shortcutcycle://&lt;command&gt;?&lt;query&gt;</code>
+                            <p data-i18n-html="url.encode">Encode special characters in parameter values. Use <code>%20</code> for a space. You can also put the command after <code>x-callback-url/</code>.</p>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://x-callback-url/cycle?group=Browsers</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://x-callback-url/enable-group?index=2</span>"</code></div>
+                            <p data-i18n-html="url.debug">App Store and TestFlight builds use <code>shortcutcycle://</code>. Xcode Debug builds use <code>shortcutcycle-dev://</code> and keep results and backups in a separate container.</p>
+                            <code>$HOME/Library/Containers/com.xcv58.ShortcutCycle.dev/Data/</code>
+                        </div>
+                    </details>
+                </div>
+            </section>
         </main>
+
+        <button id="backToTop" class="back-to-top" aria-label="Back to Top" data-i18n-aria-label="actions.backToTop">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                <path d="M12 4l-8 8h6v8h4v-8h6z" />
+            </svg>
+        </button>
 
         <footer role="contentinfo">
             <div class="footer-links">
@@ -700,12 +714,30 @@
         </footer>
     </div>
 
-    <!-- Back to Top Button -->
-    <button id="backToTop" class="back-to-top" aria-label="Back to Top" data-i18n-aria-label="actions.backToTop">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-            <path d="M12 4l-8 8h6v8h4v-8h6z" />
-        </svg>
-    </button>
+    <div class="command-tip" id="tip-open" role="tooltip" hidden>
+        <strong data-i18n="url.open">Open in ShortcutCycle</strong>
+        <span data-i18n="url.permission">Your browser or macOS may ask for permission to open the app.</span>
+    </div>
+    <div class="command-tip" id="tip-delete-group" role="tooltip" hidden>
+        <strong data-i18n="url.delete">ShortcutCycle asks before deleting a group and its shortcut.</strong>
+        <span data-i18n="url.permission">Your browser or macOS may ask for permission to open the app.</span>
+    </div>
+    <div class="command-tip" id="tip-export-settings" role="tooltip" hidden>
+        <strong data-i18n="url.exportDefault">Without a path, ShortcutCycle overwrites the default export file without asking.</strong>
+        <span data-i18n="url.permission">Your browser or macOS may ask for permission to open the app.</span>
+    </div>
+    <div class="command-tip" id="tip-export-settings-path" role="tooltip" hidden>
+        <strong data-i18n="url.exportPath">With a path, ShortcutCycle asks before replacing an existing file.</strong>
+        <span data-i18n="url.permission">Your browser or macOS may ask for permission to open the app.</span>
+    </div>
+    <div class="command-tip" id="tip-import-settings" role="tooltip" hidden>
+        <strong data-i18n="url.importTip">After you confirm, ShortcutCycle replaces your groups and settings with the imported file’s contents.</strong>
+        <span data-i18n="url.permission">Your browser or macOS may ask for permission to open the app.</span>
+    </div>
+    <div class="command-tip" id="tip-restore-backup" role="tooltip" hidden>
+        <strong data-i18n="url.restoreTip">After you confirm, ShortcutCycle replaces your groups and settings with the backup.</strong>
+        <span data-i18n="url.permission">Your browser or macOS may ask for permission to open the app.</span>
+    </div>
 
     <script src="assets/site.js"></script>
 

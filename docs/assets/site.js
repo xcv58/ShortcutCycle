@@ -46,6 +46,7 @@ const languageStorageKey = 'shortcutcycle-language';
 let isScreenshotThemeOverridden = false;
 let currentLanguage = 'en';
 let languageRequest = 0;
+let languageChoicePending = false;
 const pendingLanguages = new Map();
 
 const translations = {};
@@ -157,10 +158,6 @@ function applyTranslations() {
         element.setAttribute('alt', translateText(element.dataset.i18nAlt));
     });
 
-    document.querySelectorAll('[data-i18n-data-tooltip]').forEach((element) => {
-        element.setAttribute('data-tooltip', translateText(element.dataset.i18nDataTooltip));
-    });
-
     updateFaqToggleLabel();
     updateControls(html.dataset.theme || 'system');
     updateScreenshotLabels();
@@ -185,6 +182,7 @@ async function setLanguage(language, options = {}) {
     let normalizedLanguage = normalizeLanguage(language) || 'en';
     const { persist = false, announce = false } = options;
     const request = ++languageRequest;
+    languageChoicePending = persist;
     const needsLoading = !translations.en || !translations[normalizedLanguage];
     let failureMessage = '';
     showLanguageStatus(needsLoading ? translateText('language.loading') || 'Loading translation…' : '', needsLoading);
@@ -224,7 +222,10 @@ async function setLanguage(language, options = {}) {
         return true;
     } finally {
         // An older request must not clear the latest choice's loading feedback.
-        if (request === languageRequest) showLanguageStatus(failureMessage);
+        if (request === languageRequest) {
+            languageChoicePending = false;
+            showLanguageStatus(failureMessage);
+        }
     }
 }
 
@@ -373,23 +374,130 @@ async function copyTextToClipboard(text) {
     return copied;
 }
 
-document.querySelectorAll('.copy-command-btn').forEach((button) => {
-    button.addEventListener('click', async () => {
-        const command = button.dataset.copyText;
-        if (!command) return;
+function enableCommandLinks() {
+    document.querySelector('[data-i18n="url.copyOnly"]').hidden = true;
+    document.querySelector('[data-i18n="url.intro"]').hidden = false;
 
-        const defaultLabel = translateText('actions.copy');
-        button.dataset.defaultLabel = defaultLabel;
+    let activeLink;
+    let activeTip;
+    let hideTimer;
 
-        const copied = await copyTextToClipboard(command);
-        button.textContent = copied ? translateText('actions.copied') : translateText('actions.copyFailed');
+    function hideTip() {
+        window.clearTimeout(hideTimer);
+        if (activeTip) activeTip.hidden = true;
+        activeLink = null;
+        activeTip = null;
+    }
 
-        if (button._copyResetTimer) {
-            window.clearTimeout(button._copyResetTimer);
+    function positionTip() {
+        if (!activeLink) return;
+        const rect = activeLink.getBoundingClientRect();
+        if (!rect.height) return hideTip();
+        if (rect.bottom < 0 || rect.top > window.innerHeight) {
+            // WebKit can focus a link before scrolling it into view. Keep it for the scroll event.
+            if (document.activeElement !== activeLink) return hideTip();
+            activeTip.hidden = true;
+            return;
         }
+        activeTip.hidden = false;
+        // Keep the whole example usable, including Copy when it stacks below the URL.
+        const row = activeLink.closest('.command-example').getBoundingClientRect();
+        const above = row.top - 16;
+        const below = window.innerHeight - row.bottom - 16;
+        activeTip.style.maxHeight = `${Math.max(48, above, below)}px`;
+        const { width, height } = activeTip.getBoundingClientRect();
+        const center = rect.left + (rect.width - width) / 2;
+        const top = above >= height || above >= below ? row.top - height - 8 : row.bottom + 8;
+        activeTip.style.left = `${Math.max(8, Math.min(center, window.innerWidth - width - 8))}px`;
+        activeTip.style.top = `${top}px`;
+    }
 
-        button._copyResetTimer = window.setTimeout(() => {
-            button.textContent = translateText('actions.copy');
+    function scheduleHide() {
+        // Allow the pointer to move from the link onto the tooltip.
+        window.clearTimeout(hideTimer);
+        hideTimer = window.setTimeout(() => {
+            if (!activeLink?.matches(':hover, :focus-visible') && !activeTip?.matches(':hover')) hideTip();
+        }, 120);
+    }
+
+    function showTip(link) {
+        hideTip();
+        activeLink = link;
+        activeTip = document.getElementById(link.getAttribute('aria-describedby'));
+        activeTip.scrollTop = 0;
+        positionTip();
+    }
+
+    // Tab can scroll another link under a stationary pointer. WebKit even sends
+    // mousemove in this case, so only switch tooltips when the coordinates change.
+    let pointerX;
+    let pointerY;
+    let hoveredLink;
+    document.addEventListener('mousemove', event => {
+        if (pointerX === event.clientX && pointerY === event.clientY) return;
+        pointerX = event.clientX;
+        pointerY = event.clientY;
+        const link = event.target.closest?.('.command-example a[aria-describedby]');
+        if (link && link !== hoveredLink) showTip(link);
+        hoveredLink = link;
+    });
+
+    document.querySelectorAll('[data-command-url]').forEach(example => {
+        const url = new URL(example.textContent);
+        const link = document.createElement('a');
+        link.href = url.href;
+        link.textContent = example.textContent;
+        const exportWithPath = url.hostname === 'export-settings' &&
+            (url.searchParams.has('path') || url.searchParams.has('file'));
+        const tipId = exportWithPath ? 'tip-export-settings-path' : `tip-${url.hostname}`;
+        const tip = document.getElementById(tipId) || document.getElementById('tip-open');
+        link.setAttribute('aria-describedby', tip.id);
+        example.replaceWith(link);
+
+        link.addEventListener('focus', () => {
+            hoveredLink = null;
+            showTip(link);
+        });
+        link.addEventListener('mouseleave', () => {
+            hoveredLink = null;
+            scheduleHide();
+        });
+        link.addEventListener('blur', scheduleHide);
+        link.addEventListener('click', hideTip);
+    });
+    document.querySelectorAll('.command-tip').forEach(tip => tip.addEventListener('mouseleave', scheduleHide));
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') hideTip();
+    });
+    document.addEventListener('language-updated', positionTip);
+    window.addEventListener('resize', positionTip);
+    window.addEventListener('scroll', positionTip, { passive: true });
+}
+
+// Default to readable, copyable text until the browser identifies a Mac.
+const urlReference = document.getElementById('url-scheme');
+if (urlReference && preferences.isMac(navigator)) enableCommandLinks();
+
+// Copy the exact text shown, including the Terminal wrapper.
+document.querySelectorAll('.command-example > code').forEach((code, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'copy-command-btn';
+    button.dataset.i18n = 'actions.copy';
+    button.textContent = 'Copy';
+    code.id = `command-${index}`;
+    button.setAttribute('aria-describedby', code.id);
+    code.after(button);
+
+    let resetTimer;
+    button.addEventListener('click', async () => {
+        const copied = await copyTextToClipboard(code.textContent);
+        button.textContent = copied
+            ? translateText('actions.copied') || 'Copied'
+            : translateText('actions.copyFailed') || 'Copy failed';
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+            button.textContent = translateText('actions.copy') || 'Copy';
         }, 1400);
     });
 });
@@ -402,12 +510,66 @@ function refreshLanguagePreference() {
     else updateInternalLanguageLinks();
 }
 window.addEventListener('pageshow', event => { if (event.persisted) refreshLanguagePreference(); });
-window.addEventListener('popstate', refreshLanguagePreference);
+window.addEventListener('popstate', () => {
+    // Fragment navigation can fire before the language picker has saved its new value.
+    if (!languageChoicePending) refreshLanguagePreference();
+});
 window.addEventListener('storage', event => {
     if (event.key === languageStorageKey || event.key === null) refreshLanguagePreference();
 });
 
-// Initialize Language
+// Translation and window resizing can move a section after fragment navigation.
+// Stop realigning as soon as the reader interacts with the page again.
+function trackSectionNavigation() {
+    let hash = location.hash;
+    const sources = new Map();
+
+    // The header can collapse and translations can replace a feature card's link.
+    function sourceControl(fragment) {
+        const container = sources.get(fragment);
+        return container?.querySelector('.menu-toggle:not([hidden])') ||
+            container?.querySelector(`a[href="${fragment}"]`);
+    }
+
+    for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+        window.addEventListener(event, () => { hash = ''; }, { passive: true });
+    }
+    window.addEventListener('hashchange', event => {
+        hash = location.hash;
+        const active = document.activeElement;
+        const destination = document.getElementById(hash.slice(1));
+        if (active?.closest('.homepage main > section[id]') && active !== destination) {
+            // A reader can tab from FAQ into Automation without changing the URL.
+            // Use the departing fragment so Back never leaves a hidden command active.
+            const source = sourceControl(new URL(event.oldURL).hash) || document.getElementById('main-content');
+            source.focus({ preventScroll: true });
+        } else if (active && active === sourceControl(hash)) {
+            // Forward can likewise leave focus on the now offscreen header.
+            destination?.focus({ preventScroll: true });
+        }
+    });
+    // Repeated clicks on the current fragment do not fire hashchange.
+    document.addEventListener('click', event => {
+        if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest?.('a[href^="#"]');
+        if (!link) return;
+        hash = link.hash;
+        const source = link.closest('.site-header, .feature-card');
+        if (source && hash !== location.hash) sources.set(hash, source);
+    });
+
+    function alignSection() {
+        if (!hash || location.hash !== hash) return;
+        const section = document.getElementById(hash.slice(1));
+        if (!section?.matches('.homepage main > section') || Math.abs(section.getBoundingClientRect().top) < 1) return;
+        section.scrollIntoView({ behavior: 'instant' });
+    }
+    document.addEventListener('language-updated', alignSection);
+    document.addEventListener('header-layout-changed', alignSection);
+    window.addEventListener('resize', alignSection);
+}
+
+if (urlReference) trackSectionNavigation();
 setLanguage(initialLanguagePreference, { persist: false, announce: false });
 
 languageSelects.forEach(select => {
@@ -516,10 +678,7 @@ window.addEventListener('scroll', () => {
 });
 
 backToTopBtn.addEventListener('click', () => {
-    window.scrollTo({
-        top: 0,
-        behavior: 'smooth'
-    });
+    window.scrollTo({ top: 0 });
 });
 
 // Direct media links also work before the player is initialized.
