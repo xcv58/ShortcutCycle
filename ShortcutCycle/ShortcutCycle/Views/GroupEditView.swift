@@ -115,10 +115,7 @@ struct GroupEditView: View {
 
                 SettingsSectionDivider()
 
-                GroupShortcutEditor(
-                    group: group,
-                    groupId: groupId
-                )
+                GroupShortcutEditor(group: group)
 
                 SettingsSectionDivider()
 
@@ -552,15 +549,73 @@ private struct RunningAppQuickAddButton: View {
     }
 }
 
-private struct GroupShortcutEditor: View {
+/// One editor owns one macOS reservation snapshot. Menu commands and app
+/// assignments are still checked against their current values on each render.
+@MainActor
+final class ShortcutSuggestionReservations: ObservableObject {
+    typealias Shortcut = KeyboardShortcuts.Shortcut
+
+    private let readSystemShortcuts: @MainActor () -> Set<Shortcut>?
+    private var snapshot: (groupId: UUID, shortcuts: Set<Shortcut>)?
+
+    init(readSystemShortcuts: @escaping @MainActor () -> Set<Shortcut>? = {
+        ShortcutReservationValidator.enabledSystemShortcuts()
+    }) {
+        self.readSystemShortcuts = readSystemShortcuts
+    }
+
+    func invalidate() {
+        snapshot = nil
+        objectWillChange.send()
+    }
+
+    func suggestions(from candidates: [Shortcut], for groupId: UUID) -> [Shortcut] {
+        guard !candidates.isEmpty else {
+            snapshot = nil
+            return []
+        }
+        let context: ShortcutReservationValidator.Context
+        if let snapshot, snapshot.groupId == groupId {
+            context = .current(systemShortcuts: snapshot.shortcuts)
+        } else {
+            context = refresh(for: groupId)
+        }
+        return ShortcutReservationValidator.availableShortcuts(from: candidates, context: context)
+    }
+
+    func rejection(for shortcut: Shortcut?, group: AppGroup, groups: [AppGroup]) -> ShortcutAssignmentRejection? {
+        // Both the recorder and a suggestion click must revalidate from scratch.
+        // The next render can use the fresh read, even after a rejection.
+        invalidate()
+        guard let shortcut else { return nil }
+        return ShortcutReservationValidator.assignmentRejection(
+            for: shortcut,
+            assigning: .group(id: group.id, name: group.name),
+            groups: groups,
+            loadContext: { refresh(for: group.id) }
+        )
+    }
+
+    private func refresh(for groupId: UUID) -> ShortcutReservationValidator.Context {
+        let shortcuts = readSystemShortcuts()
+        // A failed system query should be retried on the next render.
+        snapshot = shortcuts.map { (groupId, $0) }
+        return .current(systemShortcuts: shortcuts ?? [])
+    }
+}
+
+struct GroupShortcutEditor: View {
     @EnvironmentObject private var store: GroupStore
 
     let group: AppGroup
-    let groupId: UUID
+    var notificationCenter: NotificationCenter = .default
+    @StateObject var reservations = ShortcutSuggestionReservations()
 
     @AppStorage("selectedLanguage") private var selectedLanguage = "system"
     @State private var shortcutRefreshToken = 0
     @State private var shortcutRejection: ShortcutAssignmentRejection?
+
+    private var groupId: UUID { group.id }
 
     private var shortcutName: KeyboardShortcuts.Name {
         .forGroup(groupId)
@@ -578,10 +633,7 @@ private struct GroupShortcutEditor: View {
             currentShortcut: currentShortcut,
             limit: .max
         )
-        return ShortcutReservationValidator.availableShortcuts(
-            from: candidates,
-            context: .current
-        )
+        return reservations.suggestions(from: candidates, for: groupId)
     }
 
     var body: some View {
@@ -630,6 +682,16 @@ private struct GroupShortcutEditor: View {
         .task(id: groupId) {
             GroupSwitchPerformanceTracker.shared.markShortcutSectionVisible(for: groupId)
         }
+        .onReceive(notificationCenter.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            reservations.invalidate()
+        }
+        .onReceive(notificationCenter.publisher(for: .shortcutsNeedUpdate)) { _ in
+            reservations.invalidate()
+        }
+        .onReceive(notificationCenter.publisher(for: .settingsWindowShortcutDidChange)) { _ in
+            reservations.invalidate()
+        }
+        .onDisappear { reservations.invalidate() }
         .alert(item: $shortcutRejection) { rejection in
             Alert(
                 title: Text(rejection.title { $0.localized(language: selectedLanguage) }),
@@ -686,13 +748,7 @@ private struct GroupShortcutEditor: View {
     private func rejection(
         for shortcut: KeyboardShortcuts.Shortcut?
     ) -> ShortcutAssignmentRejection? {
-        shortcut.flatMap {
-            ShortcutReservationValidator.assignmentRejection(
-                for: $0,
-                assigning: .group(id: groupId, name: group.name),
-                groups: store.groups
-            )
-        }
+        reservations.rejection(for: shortcut, group: group, groups: store.groups)
     }
 
     @MainActor
