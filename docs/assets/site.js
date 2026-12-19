@@ -46,6 +46,7 @@ const languageStorageKey = 'shortcutcycle-language';
 let isScreenshotThemeOverridden = false;
 let currentLanguage = 'en';
 let languageRequest = 0;
+let restoreSection;
 const pendingLanguages = new Map();
 
 const translations = {};
@@ -182,6 +183,10 @@ async function setLanguage(language, options = {}) {
     const { persist = false, announce = false } = options;
     const request = ++languageRequest;
     const needsLoading = !translations.en || !translations[normalizedLanguage];
+    if (needsLoading && urlReference && !restoreSection) {
+        // Only a first visit should start from a bookmark. Later loads follow new navigation.
+        restoreSection = trackSectionNavigation(request === 1 ? location.hash : '');
+    }
     let failureMessage = '';
     showLanguageStatus(needsLoading ? translateText('language.loading') || 'Loading translation…' : '', needsLoading);
     if (needsLoading) languageAnnouncement.textContent = languageStatus.textContent;
@@ -220,7 +225,11 @@ async function setLanguage(language, options = {}) {
         return true;
     } finally {
         // An older request must not clear the latest choice's loading feedback.
-        if (request === languageRequest) showLanguageStatus(failureMessage);
+        if (request === languageRequest) {
+            showLanguageStatus(failureMessage);
+            restoreSection?.();
+            restoreSection = null;
+        }
     }
 }
 
@@ -407,10 +416,14 @@ function enableCommandLinks() {
     }
 
     document.querySelectorAll('[data-command-url]').forEach(example => {
+        const url = new URL(example.textContent);
         const link = document.createElement('a');
-        link.href = example.textContent;
+        link.href = url.href;
         link.textContent = example.textContent;
-        const tip = document.getElementById(`tip-${link.hostname}`) || document.getElementById('tip-open');
+        const exportWithPath = url.hostname === 'export-settings' &&
+            (url.searchParams.has('path') || url.searchParams.has('file'));
+        const tipId = exportWithPath ? 'tip-export-settings-path' : `tip-${url.hostname}`;
+        const tip = document.getElementById(tipId) || document.getElementById('tip-open');
         link.setAttribute('aria-describedby', tip.id);
         example.replaceWith(link);
 
@@ -478,23 +491,30 @@ window.addEventListener('storage', event => {
     if (event.key === languageStorageKey || event.key === null) refreshLanguagePreference();
 });
 
-const initialTranslation = setLanguage(initialLanguagePreference, { persist: false, announce: false });
-
-// Earlier sections can change height after the browser follows a bookmarked fragment.
-const initialHash = location.hash;
-const initialSection = document.getElementById(initialHash.slice(1));
-if (initialSection?.matches('.homepage main > section')) {
+// Translation can change the height of every section above a bookmark or a newly chosen link.
+function trackSectionNavigation(hash) {
     const pending = new AbortController();
+    const options = { passive: true, signal: pending.signal };
     for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
-        window.addEventListener(event, () => pending.abort(), { passive: true, signal: pending.signal });
+        window.addEventListener(event, () => { hash = ''; }, options);
     }
-    initialTranslation.then(() => {
-        if (!pending.signal.aborted && location.hash === initialHash) {
-            initialSection.scrollIntoView({ behavior: 'instant' });
-        }
+    window.addEventListener('hashchange', () => { hash = location.hash; }, options);
+    // Repeated clicks on the current fragment do not fire hashchange.
+    document.addEventListener('click', event => {
+        if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest('a[href^="#"]');
+        if (link) hash = link.hash;
+    }, options);
+
+    return () => {
         pending.abort();
-    });
+        if (!hash || location.hash !== hash) return;
+        const section = document.getElementById(hash.slice(1));
+        if (section?.matches('.homepage main > section')) section.scrollIntoView({ behavior: 'instant' });
+    };
 }
+
+setLanguage(initialLanguagePreference, { persist: false, announce: false });
 
 languageSelects.forEach(select => {
     select.addEventListener('change', () => {

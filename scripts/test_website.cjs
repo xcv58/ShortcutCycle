@@ -250,12 +250,105 @@ test('reference commands default to plain text and mark only app URLs for linkin
 test('command tooltips include permission guidance and describe destructive actions', () => {
     for (const [name, key] of Object.entries({
         open: 'url.open', 'delete-group': 'url.delete',
+        'export-settings': 'url.exportDefault', 'export-settings-path': 'url.exportPath',
         'restore-backup': 'url.restoreTip', 'import-settings': 'url.importTip'
     })) {
         const tip = pages['index.html'].split(`id="tip-${name}" role="tooltip" hidden>`)[1]?.split('</div>')[0];
         assert.ok(tip?.includes(locales.en[key]), name);
         assert.ok(tip.includes(locales.en['url.permission']), name);
     }
+});
+
+test('each export example explains its overwrite behavior before the command', () => {
+    const home = pages['index.html'];
+    for (const [key, suffix] of [['url.exportDefault', ''], ['url.exportPath', '?path=~/tmp/ShortcutCycle-Settings.json']]) {
+        const before = home.split(`<span data-command-url>shortcutcycle://export-settings${suffix}</span>`);
+        assert.equal(before.length, 2, key);
+        assert.ok(before[0].replace(/\s+/g, ' ').endsWith(
+            `data-i18n="${key}">${locales.en[key]}</p> <div class="command-example"><code>open "`), key);
+    }
+    assert.match(locales.en['url.exportDefault'], /overwrites .* without asking/);
+    assert.match(locales.en['url.exportPath'], /asks before replacing/);
+});
+
+// Exercise the real startup and language request handling with a delayed locale response.
+async function loadReference({ initialHash = '', navigate, platform = 'iPhone' } = {}) {
+    const location = new URL('https://s.jenny.media/?lang=ru' + initialHash);
+    const window = Object.assign(new EventTarget(), {
+        location, ShortcutCyclePreferences: { ...preferences, readStorage: () => null },
+        matchMedia: () => ({ matches: false }),
+        setTimeout, clearTimeout
+    });
+    const scrolled = [];
+    const links = new Map();
+    const home = pages['index.html'];
+    const examples = [...home.matchAll(/<span data-command-url>([^<]+)<\/span>/g)].map(([, url]) => ({
+        textContent: url.replaceAll('&amp;', '&'),
+        replaceWith(link) { links.set(link.href, link['aria-describedby']); }
+    }));
+    const control = Object.assign(new EventTarget(), {
+        dataset: {}, setAttribute() {}, getAttribute() {}
+    });
+    const document = Object.assign(new EventTarget(), {
+        currentScript: { src: new URL('assets/site.js', location).href },
+        documentElement: { ...control, dataset: { language: 'ru' } },
+        createElement: () => Object.assign(new EventTarget(), {
+            setAttribute(key, value) { this[key] = value; }
+        }),
+        getElementById(id) {
+            if (id.startsWith('tip-') && home.includes(`id="${id}"`)) return { id };
+            if (['faq', 'url-scheme'].includes(id)) {
+                return { matches: () => true, scrollIntoView: () => scrolled.push(id) };
+            }
+            return ['language-announcement', 'language-status', 'backToTop', 'theme-toggle', 'theme-system'].includes(id)
+                ? control : null;
+        },
+        querySelectorAll: selector => selector === '[data-command-url]' ? examples : [],
+        querySelector: selector => selector === 'title' || selector.startsWith('[data-i18n=') ? control : null
+    });
+    let release;
+    const response = new Promise(resolve => { release = resolve; });
+    vm.runInNewContext(fs.readFileSync(path.join(root, 'docs/assets/site.js'), 'utf8'), {
+        window, document, location, URL, AbortController, CustomEvent, navigator: { platform, languages: ['ru'] },
+        requestAnimationFrame() {}, fetch: async url => {
+            if (url.pathname.endsWith('/ru.json')) await response;
+            return { ok: true, json: () => url.pathname.endsWith('/ru.json') ? locales.ru : locales.en };
+        }
+    });
+    const loaded = new Promise(resolve => document.addEventListener('language-updated', resolve, { once: true }));
+    navigate?.(window, hash => {
+        window.dispatchEvent(new Event('pointerdown'));
+        location.hash = hash;
+        window.dispatchEvent(new Event('popstate'));
+        window.dispatchEvent(new Event('hashchange'));
+    });
+    release();
+    await loaded;
+    return { scrolled, links };
+}
+
+test('Mac export links use the correct tooltip for each destination and iPhone stays copy-only', async () => {
+    const { links } = await loadReference({ platform: 'MacIntel' });
+    assert.equal(links.get('shortcutcycle://export-settings'), 'tip-export-settings');
+    assert.equal(links.get('shortcutcycle://export-settings?path=~/tmp/ShortcutCycle-Settings.json'), 'tip-export-settings-path');
+    assert.equal((await loadReference()).links.size, 0);
+});
+
+test('a delayed translation preserves bookmarks and the latest section selected during loading', async () => {
+    const bookmark = await loadReference({ initialHash: '#url-scheme' });
+    assert.deepEqual(bookmark.scrolled, ['url-scheme']);
+    const menu = await loadReference({ navigate: (_, go) => go('#url-scheme') });
+    assert.deepEqual(menu.scrolled, ['url-scheme']);
+    const latest = await loadReference({ navigate(_, go) {
+        go('#url-scheme');
+        go('#faq');
+    } });
+    assert.deepEqual(latest.scrolled, ['faq']);
+    const manual = await loadReference({ navigate(window, go) {
+        go('#url-scheme');
+        window.dispatchEvent(new Event('wheel'));
+    } });
+    assert.deepEqual(manual.scrolled, []);
 });
 
 test('the static URL reference covers every documented command with parser-tested examples', () => {

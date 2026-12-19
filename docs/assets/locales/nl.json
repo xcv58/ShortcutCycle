@@ -127,6 +127,8 @@
   "url.restore": "Zonder verdere aanduiding zet ShortcutCycle de nieuwste reservekopie terug. Eerst telt het pad, dan de bestandsnaam en dan het volgnummer (1 is de nieuwste). Gebruik de volledige bestandsnaam met unieke ID, zonder schuine strepen of <code>..</code>.",
   "url.files": "Instellingen importeren en exporteren",
   "url.paths": "Standaard wordt naar het onderstaande bestand geëxporteerd. Voor importeren is een pad vereist. Gebruik bij exporteren, importeren en terugzetten een absoluut pad of een <code>file://</code>-URL binnen de appcontainer. In deze URL’s verwijst <code>~/</code> naar de gegevensmap van de app.",
+  "url.exportDefault": "Zonder pad overschrijft ShortcutCycle het standaardexportbestand zonder om bevestiging te vragen.",
+  "url.exportPath": "Als je een pad opgeeft, vraagt ShortcutCycle om bevestiging voordat het een bestaand bestand vervangt.",
   "url.format": "URL-indeling en debugversies",
   "url.encode": "Codeer speciale tekens in parameterwaarden. Gebruik <code>%20</code> voor een spatie. Je kunt het commando ook achter <code>x-callback-url/</code> zetten.",
   "url.debug": "De versies uit de App Store en TestFlight gebruiken <code>shortcutcycle://</code>. Debugversies uit Xcode gebruiken <code>shortcutcycle-dev://</code> en bewaren resultaten en reservekopieën in een aparte container.",

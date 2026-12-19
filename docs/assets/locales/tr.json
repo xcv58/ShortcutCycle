@@ -127,6 +127,8 @@
   "url.restore": "Yedek belirtmezseniz ShortcutCycle en son yedeği geri yükler. Önce yol, sonra dosya adı ve son olarak dizin kontrol edilir (1 en yeni yedektir). Benzersiz kimliği içeren tam dosya adını kullanın. Eğik çizgi veya <code>..</code> kullanmayın.",
   "url.files": "Ayarları içe ve dışa aktarma",
   "url.paths": "Dışa aktarma varsayılan olarak aşağıdaki dosyayı kullanır. İçe aktarma için yol gerekir. Dışa aktarma, içe aktarma ve geri yükleme için uygulama kapsayıcısında mutlak bir yol veya <code>file://</code> URL’si kullanın. Bu URL’lerde <code>~/</code> uygulamanın veri klasörünü belirtir.",
+  "url.exportDefault": "Yol belirtmezseniz ShortcutCycle onay istemeden varsayılan dışa aktarma dosyasının üzerine yazar.",
+  "url.exportPath": "Yol belirtirseniz ShortcutCycle mevcut bir dosyanın üzerine yazmadan önce onay ister.",
   "url.format": "URL biçimi ve hata ayıklama derlemeleri",
   "url.encode": "Parametre değerlerindeki özel karakterleri kodlayın. Boşluk için <code>%20</code> kullanın. Komutu <code>x-callback-url/</code> bölümünden sonra da yazabilirsiniz.",
   "url.debug": "App Store ve TestFlight sürümleri <code>shortcutcycle://</code> kullanır. Xcode hata ayıklama derlemeleri <code>shortcutcycle-dev://</code> kullanır ve sonuçlarla yedekleri ayrı bir kapsayıcıda saklar.",

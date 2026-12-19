@@ -127,6 +127,8 @@
   "url.restore": "Se non specifichi un backup, ShortcutCycle ripristina il più recente. Ha precedenza il percorso, poi il nome del file, infine l’indice (1 è il più recente). Usa il nome completo del file con il suo ID univoco, senza barre né <code>..</code>.",
   "url.files": "Importare ed esportare le impostazioni",
   "url.paths": "L’esportazione usa di default il file indicato sotto. L’importazione richiede un percorso. Per esportare, importare o ripristinare usa un percorso assoluto o un URL <code>file://</code> nel contenitore dell’app. In questi URL, <code>~/</code> indica la cartella dei dati dell’app.",
+  "url.exportDefault": "Se non specifichi un percorso, ShortcutCycle sovrascrive il file di esportazione predefinito senza chiedere conferma.",
+  "url.exportPath": "Se specifichi un percorso, ShortcutCycle chiede conferma prima di sostituire un file esistente.",
   "url.format": "Formato URL e build di debug",
   "url.encode": "Codifica i caratteri speciali nei valori dei parametri. Usa <code>%20</code> per gli spazi. Puoi anche inserire il comando dopo <code>x-callback-url/</code>.",
   "url.debug": "Le versioni di App Store e TestFlight usano <code>shortcutcycle://</code>. Le build di debug di Xcode usano <code>shortcutcycle-dev://</code> e salvano risultati e backup in un contenitore separato.",

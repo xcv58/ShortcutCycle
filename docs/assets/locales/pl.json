@@ -127,6 +127,8 @@
   "url.restore": "Jeśli nie wskażesz kopii, ShortcutCycle odtworzy najnowszą. Pierwszeństwo ma ścieżka, potem nazwa pliku, a następnie indeks (1 oznacza najnowszą kopię). Podaj pełną nazwę pliku z unikalnym identyfikatorem, bez ukośników i <code>..</code>.",
   "url.files": "Import i eksport ustawień",
   "url.paths": "Domyślnie eksport odbywa się do pliku pokazanego poniżej. Import wymaga ścieżki. Do eksportu, importu i odtwarzania użyj ścieżki bezwzględnej lub adresu URL <code>file://</code> w kontenerze aplikacji. W tych adresach URL <code>~/</code> oznacza folder danych aplikacji.",
+  "url.exportDefault": "Jeśli nie podasz ścieżki, ShortcutCycle nadpisze domyślny plik eksportu bez pytania o potwierdzenie.",
+  "url.exportPath": "Jeśli podasz ścieżkę, ShortcutCycle poprosi o potwierdzenie przed zastąpieniem istniejącego pliku.",
   "url.format": "Format URL i wersje do debugowania",
   "url.encode": "Zakoduj znaki specjalne w wartościach parametrów. Spację zapisz jako <code>%20</code>. Polecenie możesz też umieścić po <code>x-callback-url/</code>.",
   "url.debug": "Wersje z App Store i TestFlight używają <code>shortcutcycle://</code>. Wersje do debugowania z Xcode używają <code>shortcutcycle-dev://</code> i przechowują wyniki oraz kopie zapasowe w osobnym kontenerze.",

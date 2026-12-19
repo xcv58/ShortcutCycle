@@ -668,7 +668,9 @@
                         </summary>
                         <div class="reference-body">
                             <p data-i18n-html="url.paths">Export uses the file shown below by default. Import requires a path. For export, import and restore, use an absolute path or a <code>file://</code> URL inside the app container. In these URLs, <code>~/</code> points to the app’s data folder.</p>
+                            <p class="reference-warning" data-i18n="url.exportDefault">Without a path, ShortcutCycle overwrites the default export file without asking.</p>
                             <div class="command-example"><code>open "<span data-command-url>shortcutcycle://export-settings</span>"</code></div>
+                            <p data-i18n="url.exportPath">With a path, ShortcutCycle asks before replacing an existing file.</p>
                             <div class="command-example"><code>open "<span data-command-url>shortcutcycle://export-settings?path=~/tmp/ShortcutCycle-Settings.json</span>"</code></div>
                             <p class="reference-warning" data-i18n="url.confirm">Importing or restoring replaces your current groups and settings after you confirm.</p>
                             <div class="command-example"><code>open "<span data-command-url>shortcutcycle://import-settings?path=~/tmp/ShortcutCycle-Settings.json</span>"</code></div>
@@ -718,6 +720,14 @@
     </div>
     <div class="command-tip" id="tip-delete-group" role="tooltip" hidden>
         <strong data-i18n="url.delete">ShortcutCycle asks before deleting a group and its shortcut.</strong>
+        <span data-i18n="url.permission">Your browser or macOS may ask for permission to open the app.</span>
+    </div>
+    <div class="command-tip" id="tip-export-settings" role="tooltip" hidden>
+        <strong data-i18n="url.exportDefault">Without a path, ShortcutCycle overwrites the default export file without asking.</strong>
+        <span data-i18n="url.permission">Your browser or macOS may ask for permission to open the app.</span>
+    </div>
+    <div class="command-tip" id="tip-export-settings-path" role="tooltip" hidden>
+        <strong data-i18n="url.exportPath">With a path, ShortcutCycle asks before replacing an existing file.</strong>
         <span data-i18n="url.permission">Your browser or macOS may ask for permission to open the app.</span>
     </div>
     <div class="command-tip" id="tip-import-settings" role="tooltip" hidden>

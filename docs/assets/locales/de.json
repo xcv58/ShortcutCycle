@@ -127,6 +127,8 @@
   "url.restore": "Ohne weitere Angabe stellt ShortcutCycle das neueste Backup wieder her. Der Pfad hat Vorrang vor dem Dateinamen und dieser vor dem Index (1 ist das neueste Backup). Verwende den vollständigen Dateinamen mit eindeutiger ID, ohne Schrägstriche oder <code>..</code>.",
   "url.files": "Einstellungen importieren und exportieren",
   "url.paths": "Der Export verwendet standardmäßig die unten angegebene Datei. Der Import erfordert einen Pfad. Nutze für Export, Import und Wiederherstellung einen absoluten Pfad oder eine <code>file://</code>-URL im App-Container. In diesen URLs verweist <code>~/</code> auf den Datenordner der App.",
+  "url.exportDefault": "Ohne Pfadangabe überschreibt ShortcutCycle die Standardexportdatei ohne Rückfrage.",
+  "url.exportPath": "Bei Angabe eines Pfads fragt ShortcutCycle vor dem Überschreiben einer vorhandenen Datei nach.",
   "url.format": "URL-Format und Debug-Versionen",
   "url.encode": "Kodiere Sonderzeichen in Parameterwerten. Verwende <code>%20</code> für ein Leerzeichen. Der Befehl kann auch hinter <code>x-callback-url/</code> stehen.",
   "url.debug": "Die Versionen aus dem App Store und TestFlight verwenden <code>shortcutcycle://</code>. Debug-Versionen aus Xcode verwenden <code>shortcutcycle-dev://</code> und speichern Ergebnisse und Backups in einem eigenen Container.",

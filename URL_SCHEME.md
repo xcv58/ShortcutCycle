@@ -219,6 +219,7 @@ open "shortcutcycle://set-setting?key=openAtLogin&value=true"
   - Optional: `path=<path>` or `file=<path>` (alias)
   - If omitted, exports to:
     - `$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/ShortcutCycle-Settings.json`
+  - Without a path, ShortcutCycle overwrites the default export file without asking. If you specify `path` or `file`, ShortcutCycle asks before replacing an existing file, even at the default location.
   - For URL automation in sandboxed builds, explicit export paths must be inside the app container.
 - `import-settings` (alias: `import`)
   - Required: `path=<absolute-path-or-file-url>` or `file=<...>`

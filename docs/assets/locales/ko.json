@@ -127,6 +127,8 @@
   "url.restore": "백업을 지정하지 않으면 ShortcutCycle이 최신 백업을 복원합니다. 경로, 파일 이름, 인덱스(1이 최신) 순으로 확인합니다. 고유 ID를 포함한 전체 파일 이름을 사용하고 슬래시나 <code>..</code>은 넣지 마세요.",
   "url.files": "설정 가져오기 및 내보내기",
   "url.paths": "기본적으로 아래 파일로 내보냅니다. 가져올 때는 경로가 필요합니다. 내보내기, 가져오기, 복원에는 앱 컨테이너 안의 절대 경로나 <code>file://</code> URL을 사용하세요. 이 URL에서 <code>~/</code>는 앱의 데이터 폴더를 가리킵니다.",
+  "url.exportDefault": "경로를 지정하지 않으면 ShortcutCycle이 확인 없이 기본 내보내기 파일을 덮어씁니다.",
+  "url.exportPath": "경로를 지정하면 ShortcutCycle이 기존 파일을 덮어쓰기 전에 확인을 요청합니다.",
   "url.format": "URL 형식 및 디버그 빌드",
   "url.encode": "매개변수 값의 특수 문자는 인코딩하세요. 공백은 <code>%20</code>으로 표시합니다. <code>x-callback-url/</code> 뒤에 명령을 입력해도 됩니다.",
   "url.debug": "App Store 및 TestFlight 빌드는 <code>shortcutcycle://</code>를 사용합니다. Xcode 디버그 빌드는 <code>shortcutcycle-dev://</code>를 사용하며 결과와 백업을 별도 컨테이너에 저장합니다.",

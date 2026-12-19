@@ -122,6 +122,8 @@
   "url.restore": "若未指定備份，ShortcutCycle 會還原最新的備份。查找順序為路徑、檔名、索引（1 代表最新）。請使用含唯一 ID 的完整檔名，不可包含斜線或 <code>..</code>。",
   "url.files": "匯入和匯出設定",
   "url.paths": "預設會匯出至下方範例中的檔案。匯入設定時必須指定路徑。匯出、匯入和還原時，請使用 App 容器內的絕對路徑或 <code>file://</code> 網址。在這些網址中，<code>~/</code> 指向 App 的資料檔案夾。",
+  "url.exportDefault": "若未指定路徑，ShortcutCycle 會直接覆寫預設的匯出檔案，無須確認。",
+  "url.exportPath": "若指定路徑，ShortcutCycle 會在覆寫現有檔案前要求確認。",
   "url.format": "URL 格式與除錯版本",
   "url.encode": "請將參數值中的特殊字元編碼。空格寫成 <code>%20</code>。也可以將指令放在 <code>x-callback-url/</code> 後面。",
   "url.debug": "App Store 和 TestFlight 版本使用 <code>shortcutcycle://</code>。Xcode 除錯版本使用 <code>shortcutcycle-dev://</code>，並將查詢結果和備份存放在獨立的容器中。",

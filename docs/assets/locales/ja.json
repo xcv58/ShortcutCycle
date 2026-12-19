@@ -127,6 +127,8 @@
   "url.restore": "指定を省略すると最新のバックアップが復元されます。パス、ファイル名、番号（1が最新）の順に優先されます。ファイル名は固有IDを含む完全な名前を使い、スラッシュや <code>..</code> は含めないでください。",
   "url.files": "設定の読み込みと書き出し",
   "url.paths": "デフォルトの書き出し先は下記のファイルです。読み込みにはパスが必要です。書き出し、読み込み、復元にはアプリのコンテナ内の絶対パスか <code>file://</code> URLを使います。これらのURLでは、<code>~/</code> はアプリのデータフォルダを指します。",
+  "url.exportDefault": "パスを指定しない場合、ShortcutCycle は確認せずにデフォルトの書き出し先のファイルを上書きします。",
+  "url.exportPath": "パスを指定した場合、ShortcutCycle は既存のファイルを上書きする前に確認を求めます。",
   "url.format": "URLの形式とデバッグビルド",
   "url.encode": "パラメータ値の特殊文字はエンコードしてください。空白には <code>%20</code> を使います。<code>x-callback-url/</code> の後ろにコマンドを指定することもできます。",
   "url.debug": "App Store版とTestFlight版は <code>shortcutcycle://</code> を使います。Xcodeのデバッグビルドは <code>shortcutcycle-dev://</code> を使い、結果とバックアップを別のコンテナに保存します。",

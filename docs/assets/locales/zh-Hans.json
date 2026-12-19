@@ -122,6 +122,8 @@
   "url.restore": "未指定备份时，ShortcutCycle 会恢复最新的备份。它按路径、文件名、序号（1 表示最新）的顺序查找。请使用包含唯一 ID 的完整文件名，不要包含斜杠或 <code>..</code>。",
   "url.files": "导入和导出设置",
   "url.paths": "默认导出到下方示例中的文件。导入时必须指定路径。导出、导入和恢复时，请使用应用容器内的绝对路径或 <code>file://</code> 网址。在这些网址中，<code>~/</code> 指向应用的数据文件夹。",
+  "url.exportDefault": "如果未指定路径，ShortcutCycle 会直接覆盖默认的导出文件，无需确认。",
+  "url.exportPath": "如果指定了路径，ShortcutCycle 会在覆盖已有文件前请求确认。",
   "url.format": "URL 格式和调试版本",
   "url.encode": "请对参数值中的特殊字符进行编码。空格写作 <code>%20</code>。也可以把命令放在 <code>x-callback-url/</code> 后面。",
   "url.debug": "App Store 和 TestFlight 版本使用 <code>shortcutcycle://</code>。Xcode 调试版本使用 <code>shortcutcycle-dev://</code>，并将查询结果和备份保存在单独的容器中。",
