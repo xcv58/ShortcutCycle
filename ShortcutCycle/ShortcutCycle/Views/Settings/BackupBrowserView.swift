@@ -54,7 +54,7 @@ actor BackupBrowserReader {
             guard !Task.isCancelled else { return nil }
             guard let snapshot = snapshot(at: file.url, retain: false) else { continue }
             let rejection = await MainActor.run {
-                snapshot.export.shortcutRejection(validatingWith: ShortcutReservationValidator.importRejection)
+                snapshot.export.shortcutRejection(validatingWith: ShortcutReservationValidator.makeImportValidator())
             }
             if rejection == nil { return file }
         }
@@ -387,7 +387,7 @@ struct BackupBrowserView: View {
                     .background(SharePickerAnchor(url: file.url, isPresented: $showSharePicker))
 
                     Button("Restore".localized(language: selectedLanguage)) {
-                        if let rejection = preview?.export.shortcutRejection(validatingWith: ShortcutReservationValidator.importRejection) {
+                        if let rejection = preview?.export.shortcutRejection(validatingWith: ShortcutReservationValidator.makeImportValidator()) {
                             shortcutRejection = rejection
                         } else {
                             restoreTarget = preview
@@ -617,7 +617,7 @@ struct BackupBrowserView: View {
         let export = target.export
         switch store.applyImport(
             export,
-            validatingShortcutsWith: ShortcutReservationValidator.importRejection
+            validatingShortcutsWith: ShortcutReservationValidator.makeImportValidator()
         ) {
         case .applied:
             dismiss()

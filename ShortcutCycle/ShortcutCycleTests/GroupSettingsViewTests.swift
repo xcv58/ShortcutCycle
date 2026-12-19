@@ -193,13 +193,15 @@ final class GroupSettingsViewTests: XCTestCase {
     func testImportedGroupShortcutChecksSettingsWindowReservation() {
         let shortcut = KeyboardShortcuts.Shortcut(.f20)
         let group = AppGroup(name: "Imported")
+        let original = KeyboardShortcuts.getShortcut(for: .toggleSettings)
         KeyboardShortcuts.setShortcut(shortcut, for: .toggleSettings)
-        defer { KeyboardShortcuts.setShortcut(nil, for: .toggleSettings) }
+        defer { KeyboardShortcuts.setShortcut(original, for: .toggleSettings) }
 
-        let rejection = ShortcutReservationValidator.importRejection(
-            for: shortcut,
-            assigning: .group(id: group.id, name: group.name)
-        )
+        let validate = ShortcutReservationValidator.makeImportValidator {
+            XCTFail("A Settings shortcut conflict should skip the system lookup")
+            return self.reservationContext()
+        }
+        let rejection = validate(shortcut, .group(id: group.id, name: group.name))
 
         XCTAssertEqual(
             rejection,

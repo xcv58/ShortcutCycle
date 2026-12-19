@@ -198,16 +198,11 @@ enum ShortcutReservationValidator {
         }
     }
 
-    static func conflict(
-        for shortcut: KeyboardShortcuts.Shortcut
-    ) -> ShortcutAssignmentConflict? {
-        conflict(for: shortcut, context: .current)
-    }
-
     static func assignmentRejection(
         for shortcut: KeyboardShortcuts.Shortcut,
         assigning owner: ShortcutAssignmentOwner,
-        groups: [AppGroup]
+        groups: [AppGroup],
+        loadContext: @MainActor () -> Context = { .current }
     ) -> ShortcutAssignmentRejection? {
         if let rejection = ShortcutAssignmentEligibility.rejection(for: shortcut) {
             return rejection
@@ -217,18 +212,22 @@ enum ShortcutReservationValidator {
             for: shortcut,
             assigning: owner,
             groups: groups
-        ) ?? conflict(for: shortcut) {
+        ) ?? conflict(for: shortcut, context: loadContext()) {
             return .conflict(conflict)
         }
 
         return nil
     }
 
-    static func importRejection(
-        for shortcut: KeyboardShortcuts.Shortcut,
-        assigning owner: ShortcutAssignmentOwner
-    ) -> ShortcutAssignmentRejection? {
-        assignmentRejection(for: shortcut, assigning: owner, groups: [])
+    /// Share one reservation snapshot within a single validation pass.
+    /// Create a new validator at confirmation since reservations may have changed.
+    static func makeImportValidator(
+        loadContext: @escaping @MainActor () -> Context = { .current }
+    ) -> @MainActor (KeyboardShortcuts.Shortcut, ShortcutAssignmentOwner) -> ShortcutAssignmentRejection? {
+        lazy var snapshot = loadContext()
+        return { shortcut, owner in
+            assignmentRejection(for: shortcut, assigning: owner, groups: []) { snapshot }
+        }
     }
 
     static func conflict(

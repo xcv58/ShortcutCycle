@@ -680,7 +680,7 @@ enum ShortcutCycleURLRouter {
             let data = try Data(contentsOf: fileURL)
             switch try store.importData(
                 data,
-                validatingShortcutsWith: ShortcutReservationValidator.importRejection
+                validatingShortcutsWith: ShortcutReservationValidator.makeImportValidator()
             ) {
             case .applied:
                 break
@@ -739,7 +739,7 @@ enum ShortcutCycleURLRouter {
         case .success(let export):
             switch store.applyImport(
                 export,
-                validatingShortcutsWith: ShortcutReservationValidator.importRejection
+                validatingShortcutsWith: ShortcutReservationValidator.makeImportValidator()
             ) {
             case .applied:
                 break
