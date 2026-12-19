@@ -1100,7 +1100,7 @@ footer {
     padding: 0 24px;
 }
 
-.faq-command {
+.command-example {
     background: var(--bg-color);
     border: 1px solid var(--border);
     border-radius: 10px;
@@ -1111,7 +1111,7 @@ footer {
     gap: 12px;
 }
 
-.faq-command code {
+.command-example code {
     color: var(--text-primary);
     font-size: 0.9rem;
     overflow-wrap: anywhere;
@@ -1176,13 +1176,157 @@ footer {
 }
 
 @media (max-width: 640px) {
-    .faq-command {
+    .command-example {
         flex-direction: column;
         align-items: stretch;
     }
 
     .copy-command-btn {
         width: 100%;
+    }
+}
+
+/* --- URL SCHEME REFERENCE --- */
+/* Avoid a long animated scroll while the localized page is still changing height. */
+html:has(#url-scheme:target) {
+    scroll-behavior: auto;
+}
+
+.url-reference {
+    max-width: 840px;
+    margin-inline: auto;
+    overflow-wrap: anywhere;
+}
+
+.url-reference h2 {
+    text-align: center;
+    font-size: clamp(2rem, 3vw, 2.5rem);
+    line-height: 1.2;
+}
+
+.url-reference > p {
+    max-width: 62ch;
+    margin: 16px auto 24px;
+    text-align: center;
+    color: var(--text-secondary);
+}
+
+.url-reference > .command-example {
+    margin: 0 auto 32px;
+    max-width: 540px;
+    background: var(--surface);
+}
+
+.url-reference details {
+    border-top: 1px solid var(--border);
+}
+
+.url-reference details:last-child {
+    border-bottom: 1px solid var(--border);
+}
+
+.url-reference summary {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 16px;
+    cursor: pointer;
+    padding-block: 18px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    list-style: none;
+}
+
+.url-reference summary::-webkit-details-marker {
+    display: none;
+}
+
+.url-reference summary:focus-visible {
+    outline-offset: -2px;
+    border-radius: 6px;
+}
+
+.url-reference code {
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 0.9rem;
+}
+
+.url-reference summary code {
+    color: var(--text-secondary);
+    font-size: 0.86rem;
+    font-weight: 400;
+}
+
+.url-reference summary::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border: solid var(--accent);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    margin-inline: 6px;
+}
+
+.url-reference details[open] summary::after {
+    transform: rotate(225deg);
+}
+
+.url-reference summary:hover, .url-reference details[open] summary {
+    color: var(--accent);
+}
+
+.reference-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding-bottom: 24px;
+}
+
+.reference-body p:not(:first-child) {
+    margin-top: 12px;
+}
+
+.reference-warning {
+    border-inline-start: 3px solid var(--accent);
+    padding-inline-start: 12px;
+    font-weight: 600;
+}
+
+.reference-body pre {
+    white-space: pre-wrap;
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 16px;
+}
+
+.reference-values {
+    display: flex;
+    gap: 8px 16px;
+    font-size: 0.9rem;
+}
+
+.reference-values > :first-child {
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+@media (max-width: 700px) {
+    .url-reference summary {
+        grid-template-columns: 1fr auto;
+        row-gap: 2px;
+    }
+
+    .url-reference summary code {
+        grid-area: 2 / 1;
+    }
+
+    .url-reference summary::after {
+        grid-area: 1 / 2 / 3;
+    }
+
+    .reference-values {
+        flex-direction: column;
+        gap: 2px;
     }
 }
 
@@ -1287,6 +1431,13 @@ footer {
     opacity: 1;
     visibility: visible;
     transform: translateY(0);
+}
+
+@media (max-width: 1024px) {
+    .back-to-top.below-reference {
+        position: static;
+        margin: -50px auto 0;
+    }
 }
 
 

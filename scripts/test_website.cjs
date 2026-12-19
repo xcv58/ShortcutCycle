@@ -176,6 +176,33 @@ test('every language has complete copy and preserves markup, links, and literal 
     }
 });
 
+test('automation links lead to the on-page reference in every language', () => {
+    const home = pages['index.html'];
+    assert.match(home, /<section id="url-scheme"/);
+    assert.doesNotMatch(home, /URL_SCHEME\.md/i);
+    const links = [...home.matchAll(/<a\b[^>]*href="#url-scheme"[^>]*>/g)];
+    assert.equal(links.length, 4);
+    for (const [link] of links) assert.doesNotMatch(link, /target=/);
+    for (const [language, strings] of Object.entries(locales)) {
+        assert.match(strings['features.automation.body'], /<a href="#url-scheme">/, language);
+        assert.doesNotMatch(JSON.stringify(strings), /URL_SCHEME\.md/i, language);
+    }
+});
+
+test('the static URL reference covers every documented command with parser-tested examples', () => {
+    const markdown = fs.readFileSync(path.join(root, 'URL_SCHEME.md'), 'utf8');
+    const section = pages['index.html'].match(/<section id="url-scheme"[\s\S]*?<\/section>/)[0];
+    // URLDocumentationTests runs the Markdown examples through ShortcutCycleURLParser.
+    const documented = new Set(markdown.match(/^open "shortcutcycle:\/\/[^"<]+"/gm));
+    const examples = [...section.matchAll(/<code>(open "shortcutcycle:\/\/[^"]+")<\/code>/g)]
+        .map(([, command]) => command.replaceAll('&amp;', '&'));
+    const action = command => command.match(/shortcutcycle:\/\/([^?"]+)/)[1];
+    for (const command of examples) assert.ok(documented.has(command), command);
+    assert.deepEqual(new Set(examples.map(action)), new Set([...documented].map(action)));
+    assert.ok(section.includes('shortcutcycle-result.json'));
+    assert.ok(section.includes('shortcutcycle-dev://'));
+});
+
 test('Privacy and Support navigation stays on the site from every page', () => {
     for (const [file, page] of Object.entries(pages)) {
         const links = [...page.matchAll(/<a\b([^>]+)>/g)].map(match => match[1]);

@@ -373,23 +373,26 @@ async function copyTextToClipboard(text) {
     return copied;
 }
 
-document.querySelectorAll('.copy-command-btn').forEach((button) => {
+// Keep the visible examples usable without JavaScript and copy the exact text shown.
+document.querySelectorAll('.command-example > code').forEach((code, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'copy-command-btn';
+    button.dataset.i18n = 'actions.copy';
+    button.textContent = 'Copy';
+    code.id = `command-${index}`;
+    button.setAttribute('aria-describedby', code.id);
+    code.after(button);
+
+    let resetTimer;
     button.addEventListener('click', async () => {
-        const command = button.dataset.copyText;
-        if (!command) return;
-
-        const defaultLabel = translateText('actions.copy');
-        button.dataset.defaultLabel = defaultLabel;
-
-        const copied = await copyTextToClipboard(command);
-        button.textContent = copied ? translateText('actions.copied') : translateText('actions.copyFailed');
-
-        if (button._copyResetTimer) {
-            window.clearTimeout(button._copyResetTimer);
-        }
-
-        button._copyResetTimer = window.setTimeout(() => {
-            button.textContent = translateText('actions.copy');
+        const copied = await copyTextToClipboard(code.textContent);
+        button.textContent = copied
+            ? translateText('actions.copied') || 'Copied'
+            : translateText('actions.copyFailed') || 'Copy failed';
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+            button.textContent = translateText('actions.copy') || 'Copy';
         }, 1400);
     });
 });
@@ -407,8 +410,22 @@ window.addEventListener('storage', event => {
     if (event.key === languageStorageKey || event.key === null) refreshLanguagePreference();
 });
 
-// Initialize Language
-setLanguage(initialLanguagePreference, { persist: false, announce: false });
+const urlReference = document.getElementById('url-scheme');
+const initialTranslation = setLanguage(initialLanguagePreference, { persist: false, announce: false });
+
+// Earlier sections can change height after the browser follows a bookmarked fragment.
+if (urlReference && location.hash === '#url-scheme') {
+    const pending = new AbortController();
+    for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+        window.addEventListener(event, () => pending.abort(), { passive: true, signal: pending.signal });
+    }
+    initialTranslation.then(() => {
+        if (!pending.signal.aborted && location.hash === '#url-scheme') {
+            urlReference.scrollIntoView({ behavior: 'instant' });
+        }
+        pending.abort();
+    });
+}
 
 languageSelects.forEach(select => {
     select.addEventListener('change', () => {
@@ -506,6 +523,13 @@ if (galleryScroller && prevBtn && nextBtn) {
 
 // --- Back to Top Button ---
 const backToTopBtn = document.getElementById('backToTop');
+
+// Keep the floating control clear of the command text and Copy buttons on narrow screens.
+if (urlReference && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+        backToTopBtn.classList.toggle('below-reference', entry.isIntersecting);
+    }).observe(urlReference);
+}
 
 window.addEventListener('scroll', () => {
     if (window.scrollY > 300) {
