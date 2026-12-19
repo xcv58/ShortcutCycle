@@ -5,6 +5,10 @@ import UniformTypeIdentifiers
 import ShortcutCycleCore
 #endif
 
+extension Notification.Name {
+    static let settingsWindowShortcutDidChange = Notification.Name("SettingsWindowShortcutDidChange")
+}
+
 struct GeneralSettingsView: View {
     @EnvironmentObject var store: GroupStore
     @Environment(\.colorScheme) private var colorScheme
@@ -405,6 +409,7 @@ struct GeneralSettingsView: View {
         }
 
         KeyboardShortcuts.setShortcut(shortcut, for: .toggleSettings)
+        NotificationCenter.default.post(name: .settingsWindowShortcutDidChange, object: nil)
         refreshSettingsShortcutState()
         return .accepted
     }

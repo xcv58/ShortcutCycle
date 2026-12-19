@@ -189,9 +189,14 @@ enum ShortcutReservationValidator {
 
         @MainActor
         static var current: Self {
+            current(systemShortcuts: enabledSystemShortcuts() ?? [])
+        }
+
+        @MainActor
+        static func current(systemShortcuts: Set<KeyboardShortcuts.Shortcut>) -> Self {
             Self(
                 mainMenu: NSApp.mainMenu,
-                systemShortcuts: enabledSystemShortcuts(),
+                systemShortcuts: systemShortcuts,
                 operatingSystemVersion: ProcessInfo.processInfo.operatingSystemVersion,
                 isSandboxed: ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil
             )
@@ -334,13 +339,13 @@ enum ShortcutReservationValidator {
         return nil
     }
 
-    private static func enabledSystemShortcuts() -> Set<KeyboardShortcuts.Shortcut> {
+    static func enabledSystemShortcuts() -> Set<KeyboardShortcuts.Shortcut>? {
         var shortcutsUnmanaged: Unmanaged<CFArray>?
         guard
             CopySymbolicHotKeys(&shortcutsUnmanaged) == noErr,
             let shortcuts = shortcutsUnmanaged?.takeRetainedValue() as? [[String: Any]]
         else {
-            return []
+            return nil
         }
 
         return Set(shortcuts.compactMap { shortcut in
