@@ -489,7 +489,7 @@ struct GeneralSettingsView: View {
             let data = try Data(contentsOf: url)
             switch try store.importData(
                 data,
-                validatingShortcutsWith: ShortcutReservationValidator.importRejection
+                validatingShortcutsWith: ShortcutReservationValidator.makeImportValidator()
             ) {
             case .applied:
                 showImportSuccess = true
@@ -574,7 +574,7 @@ struct GeneralSettingsView: View {
         guard let export = pendingClipboardExport else { return }
         switch store.applyImport(
             export,
-            validatingShortcutsWith: ShortcutReservationValidator.importRejection
+            validatingShortcutsWith: ShortcutReservationValidator.makeImportValidator()
         ) {
         case .applied:
             showClipboardImportSuccess = true

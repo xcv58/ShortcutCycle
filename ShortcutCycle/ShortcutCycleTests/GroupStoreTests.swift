@@ -1113,6 +1113,47 @@ final class GroupStoreTests: IsolatedShortcutDefaultsTestCase {
         XCTAssertEqual(store.groups.count, 1)
     }
 
+    func testRestoreReadsReservationsOncePerPassAndRechecksAfterPreview() {
+        let originalGroups = store.groups
+        let originalShortcut = KeyboardShortcuts.Shortcut(.f20)
+        KeyboardShortcuts.setShortcut(originalShortcut, for: originalGroups[0].shortcutName)
+        let keys: [KeyboardShortcuts.Key] = [.one, .two, .three, .four, .five, .six, .seven, .eight, .nine]
+        let groups = keys.indices.map { AppGroup(name: "Imported \($0)") }
+        let assignments = zip(groups, keys).map { group, key in
+            (group.id.uuidString, ShortcutData(KeyboardShortcuts.Shortcut(key, modifiers: .option)))
+        }
+        let backup = SettingsExport(groups: groups, shortcuts: Dictionary(uniqueKeysWithValues: assignments))
+        var reserved: Set<KeyboardShortcuts.Shortcut> = []
+        var reads = 0
+        let loadContext = { @MainActor in
+            reads += 1
+            return ShortcutReservationValidator.Context(
+                mainMenu: nil,
+                systemShortcuts: reserved,
+                operatingSystemVersion: OperatingSystemVersion(majorVersion: 14, minorVersion: 0, patchVersion: 0),
+                isSandboxed: false
+            )
+        }
+
+        let preview = ShortcutReservationValidator.makeImportValidator(loadContext: loadContext)
+        XCTAssertNil(backup.shortcutRejection(validatingWith: preview))
+        XCTAssertEqual(reads, 1)
+
+        // A newly reserved final shortcut must reject the entire restore.
+        let lastShortcut = KeyboardShortcuts.Shortcut(.nine, modifiers: .option)
+        reserved.insert(lastShortcut)
+        let result = store.applyImport(
+            backup,
+            validatingShortcutsWith: ShortcutReservationValidator.makeImportValidator(loadContext: loadContext)
+        )
+        XCTAssertEqual(reads, 2)
+        let conflict = ShortcutAssignmentConflict(shortcut: lastShortcut, owner: .appCommand(titleKey: "macOS"))
+        XCTAssertEqual(result, .rejected(.conflict(conflict)))
+        XCTAssertEqual(store.groups, originalGroups)
+        XCTAssertEqual(KeyboardShortcuts.getShortcut(for: originalGroups[0].shortcutName), originalShortcut)
+        XCTAssertTrue(groups.allSatisfy { KeyboardShortcuts.getShortcut(for: $0.shortcutName) == nil })
+    }
+
     func testApplyImportRejectionLeavesExistingStateUntouched() {
         let existingGroups = store.groups
         let existingGroup = existingGroups[0]
