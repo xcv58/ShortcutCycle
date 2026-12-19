@@ -299,6 +299,12 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone' }
         currentScript: { src: new URL('assets/site.js', location).href },
         documentElement: { ...control, dataset: { language: 'ru' } },
         createElement: () => Object.assign(new EventTarget(), {
+            getAttribute(key) { return this[key]; },
+            closest(selector) {
+                if (selector === '.command-example') return this.row || this;
+                if (selector.startsWith('.command-example a')) return this;
+                return selector === '.homepage main > section[id]' ? this.section : null;
+            },
             setAttribute(key, value) { this[key] = value; }
         }),
         getElementById(id) {
@@ -310,6 +316,7 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone' }
             }
             if (['faq', 'url-scheme'].includes(id)) {
                 return {
+                    id, focus() { document.activeElement = this; },
                     matches: () => true, getBoundingClientRect: () => ({ top: 420 }),
                     scrollIntoView: () => scrolled.push(id)
                 };
@@ -342,6 +349,13 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone' }
     return { scrolled, links, tips, document, window, storage };
 }
 
+// The test DOM uses EventTarget, which does not bubble events from individual links.
+function dispatchFrom(document, target, type, values) {
+    const event = Object.assign(new Event(type), values);
+    Object.defineProperty(event, 'target', { value: target });
+    document.dispatchEvent(event);
+}
+
 test('Mac export links use the correct tooltip for each destination and iPhone stays copy-only', async () => {
     const { links } = await loadReference({ platform: 'MacIntel' });
     assert.equal(links.get('shortcutcycle://export-settings')['aria-describedby'], 'tip-export-settings');
@@ -365,6 +379,74 @@ test('keyboard tooltips survive focus before scrolling and stay dismissed after 
     document.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
     window.dispatchEvent(new Event('scroll'));
     assert.ok(tip.hidden);
+});
+
+test('scrolling a different export under a stationary pointer preserves the keyboard warning', async () => {
+    const { document, window, links, tips } = await loadReference({ platform: 'MacIntel' });
+    const focused = links.get('shortcutcycle://export-settings');
+    const nearby = links.get('shortcutcycle://export-settings?path=~/tmp/ShortcutCycle-Settings.json');
+    const pointer = { clientX: 250, clientY: 481 };
+    dispatchFrom(document, { closest: () => null }, 'mousemove', pointer);
+    focused.getBoundingClientRect = () => ({ top: 360, bottom: 380, height: 20, left: 80, width: 280 });
+    nearby.getBoundingClientRect = () => ({ top: 470, bottom: 490, height: 20, left: 80, width: 420 });
+    document.activeElement = focused;
+    focused.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('scroll'));
+    nearby.dispatchEvent(new Event('mouseenter'));
+    dispatchFrom(document, nearby, 'mousemove', pointer);
+    assert.equal(tips.get('tip-export-settings').hidden, false);
+    assert.ok(tips.get('tip-export-settings-path').hidden);
+    dispatchFrom(document, nearby, 'mousemove', { ...pointer, clientX: 252 });
+    assert.ok(tips.get('tip-export-settings').hidden);
+    assert.equal(tips.get('tip-export-settings-path').hidden, false);
+});
+
+test('a tooltip below a URL clears the stacked Copy button', async () => {
+    const { document, window, links, tips } = await loadReference({ platform: 'MacIntel' });
+    window.innerWidth = 480;
+    const link = links.get('shortcutcycle://open-settings');
+    link.getBoundingClientRect = () => ({ top: 22, bottom: 40, height: 18, left: 90, width: 260 });
+    link.row = { getBoundingClientRect: () => ({ top: 8, bottom: 95 }) };
+    link.dispatchEvent(new Event('mouseenter'));
+    dispatchFrom(document, link, 'mousemove', { clientX: 150, clientY: 30 });
+    const tip = tips.get('tip-open');
+    assert.equal(tip.hidden, false);
+    assert.ok(parseFloat(tip.style.top) > link.row.getBoundingClientRect().bottom);
+});
+
+test('Back and Forward move focus between a command section and its current navigation control', async () => {
+    for (const compact of [false, true]) {
+        const { document, window, links } = await loadReference({ platform: 'MacIntel' });
+        function focus(options) {
+            assert.ok(options.preventScroll);
+            document.activeElement = this;
+        }
+        const menu = { focus, closest: () => null };
+        const header = {
+            querySelector(selector) {
+                if (selector === '.menu-toggle:not([hidden])') return compact ? menu : null;
+                return selector === 'a[href="#url-scheme"]' ? source : null;
+            }
+        };
+        const source = {
+            hash: '#url-scheme', focus,
+            closest(selector) {
+                if (selector === 'a[href^="#"]') return source;
+                return selector.includes('.site-header') ? header : null;
+            }
+        };
+        dispatchFrom(document, source, 'click', { button: 0 });
+        window.location.hash = source.hash;
+        window.dispatchEvent(new Event('hashchange'));
+        document.activeElement = links.get('shortcutcycle://export-settings');
+        document.activeElement.section = document.getElementById('url-scheme');
+        window.location.hash = '';
+        window.dispatchEvent(new Event('hashchange'));
+        assert.equal(document.activeElement, compact ? menu : source);
+        window.location.hash = source.hash;
+        window.dispatchEvent(new Event('hashchange'));
+        assert.equal(document.activeElement.id, 'url-scheme');
+    }
 });
 
 test('following a section link during startup preserves a pending language choice', async () => {
@@ -403,6 +485,17 @@ test('menu layout changes keep the section aligned until the user moves on', asy
     window.dispatchEvent(new Event('wheel'));
     document.dispatchEvent(new Event('header-layout-changed'));
     assert.deepEqual(scrolled, ['faq', 'faq']);
+});
+
+test('a resize within desktop layout follows the selected section until manual scrolling', async () => {
+    const { window, scrolled } = await loadReference({ initialHash: '#url-scheme' });
+    window.innerWidth = 1512;
+    window.dispatchEvent(new Event('resize'));
+    assert.deepEqual(scrolled, ['url-scheme', 'url-scheme']);
+    window.dispatchEvent(new Event('wheel'));
+    window.innerWidth = 920;
+    window.dispatchEvent(new Event('resize'));
+    assert.equal(scrolled.length, 2);
 });
 
 test('group selection guidance covers accent-insensitive matches in the English fallback and reference', () => {

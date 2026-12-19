@@ -400,12 +400,14 @@ function enableCommandLinks() {
             return;
         }
         activeTip.hidden = false;
-        const above = rect.top - 16;
-        const below = window.innerHeight - rect.bottom - 16;
+        // Keep the whole example usable, including Copy when it stacks below the URL.
+        const row = activeLink.closest('.command-example').getBoundingClientRect();
+        const above = row.top - 16;
+        const below = window.innerHeight - row.bottom - 16;
         activeTip.style.maxHeight = `${Math.max(48, above, below)}px`;
         const { width, height } = activeTip.getBoundingClientRect();
         const center = rect.left + (rect.width - width) / 2;
-        const top = above >= height || above >= below ? rect.top - height - 8 : rect.bottom + 8;
+        const top = above >= height || above >= below ? row.top - height - 8 : row.bottom + 8;
         activeTip.style.left = `${Math.max(8, Math.min(center, window.innerWidth - width - 8))}px`;
         activeTip.style.top = `${top}px`;
     }
@@ -417,6 +419,28 @@ function enableCommandLinks() {
             if (!activeLink?.matches(':hover, :focus-visible') && !activeTip?.matches(':hover')) hideTip();
         }, 120);
     }
+
+    function showTip(link) {
+        hideTip();
+        activeLink = link;
+        activeTip = document.getElementById(link.getAttribute('aria-describedby'));
+        activeTip.scrollTop = 0;
+        positionTip();
+    }
+
+    // Tab can scroll another link under a stationary pointer. WebKit even sends
+    // mousemove in this case, so only switch tooltips when the coordinates change.
+    let pointerX;
+    let pointerY;
+    let hoveredLink;
+    document.addEventListener('mousemove', event => {
+        if (pointerX === event.clientX && pointerY === event.clientY) return;
+        pointerX = event.clientX;
+        pointerY = event.clientY;
+        const link = event.target.closest?.('.command-example a[aria-describedby]');
+        if (link && link !== hoveredLink) showTip(link);
+        hoveredLink = link;
+    });
 
     document.querySelectorAll('[data-command-url]').forEach(example => {
         const url = new URL(example.textContent);
@@ -430,16 +454,14 @@ function enableCommandLinks() {
         link.setAttribute('aria-describedby', tip.id);
         example.replaceWith(link);
 
-        function showTip() {
-            hideTip();
-            activeLink = link;
-            activeTip = tip;
-            tip.scrollTop = 0;
-            positionTip();
-        }
-        link.addEventListener('mouseenter', showTip);
-        link.addEventListener('focus', showTip);
-        link.addEventListener('mouseleave', scheduleHide);
+        link.addEventListener('focus', () => {
+            hoveredLink = null;
+            showTip(link);
+        });
+        link.addEventListener('mouseleave', () => {
+            hoveredLink = null;
+            scheduleHide();
+        });
         link.addEventListener('blur', scheduleHide);
         link.addEventListener('click', hideTip);
     });
@@ -496,19 +518,43 @@ window.addEventListener('storage', event => {
     if (event.key === languageStorageKey || event.key === null) refreshLanguagePreference();
 });
 
-// A translation or menu layout change can move a section after fragment navigation.
+// Translation and window resizing can move a section after fragment navigation.
 // Stop realigning as soon as the reader interacts with the page again.
 function trackSectionNavigation() {
     let hash = location.hash;
+    const sources = new Map();
+
+    // The header can collapse and translations can replace a feature card's link.
+    function sourceControl(fragment) {
+        const container = sources.get(fragment);
+        return container?.querySelector('.menu-toggle:not([hidden])') ||
+            container?.querySelector(`a[href="${fragment}"]`);
+    }
+
     for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
         window.addEventListener(event, () => { hash = ''; }, { passive: true });
     }
-    window.addEventListener('hashchange', () => { hash = location.hash; });
+    window.addEventListener('hashchange', () => {
+        hash = location.hash;
+        // Back restores the scroll position but can leave Enter targeting an
+        // offscreen app command. Return focus without disturbing that scroll.
+        const active = document.activeElement;
+        const previous = active?.closest('.homepage main > section[id]');
+        if (previous && hash !== `#${previous.id}`) {
+            sourceControl(`#${previous.id}`)?.focus({ preventScroll: true });
+        } else if (active && active === sourceControl(hash)) {
+            // Forward can likewise leave focus on the now offscreen header.
+            document.getElementById(hash.slice(1))?.focus({ preventScroll: true });
+        }
+    });
     // Repeated clicks on the current fragment do not fire hashchange.
     document.addEventListener('click', event => {
         if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const link = event.target.closest?.('a[href^="#"]');
-        if (link) hash = link.hash;
+        if (!link) return;
+        hash = link.hash;
+        const source = link.closest('.site-header, .feature-card');
+        if (source && hash !== location.hash) sources.set(hash, source);
     });
 
     function alignSection() {
@@ -519,6 +565,7 @@ function trackSectionNavigation() {
     }
     document.addEventListener('language-updated', alignSection);
     document.addEventListener('header-layout-changed', alignSection);
+    window.addEventListener('resize', alignSection);
 }
 
 if (urlReference) trackSectionNavigation();
