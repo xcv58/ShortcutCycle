@@ -373,7 +373,79 @@ async function copyTextToClipboard(text) {
     return copied;
 }
 
-// Keep the visible examples usable without JavaScript and copy the exact text shown.
+function enableCommandLinks() {
+    document.querySelector('[data-i18n="url.copyOnly"]').hidden = true;
+    document.querySelector('[data-i18n="url.intro"]').hidden = false;
+
+    let activeLink;
+    let activeTip;
+    let hideTimer;
+
+    function hideTip() {
+        window.clearTimeout(hideTimer);
+        if (activeTip) activeTip.hidden = true;
+        activeLink = null;
+        activeTip = null;
+    }
+
+    function positionTip() {
+        if (!activeLink) return;
+        const rect = activeLink.getBoundingClientRect();
+        if (!rect.height || rect.bottom < 0 || rect.top > window.innerHeight) return hideTip();
+        const above = rect.top - 16;
+        const below = window.innerHeight - rect.bottom - 16;
+        activeTip.style.maxHeight = `${Math.max(48, above, below)}px`;
+        const { width, height } = activeTip.getBoundingClientRect();
+        const center = rect.left + (rect.width - width) / 2;
+        const top = above >= height || above >= below ? rect.top - height - 8 : rect.bottom + 8;
+        activeTip.style.left = `${Math.max(8, Math.min(center, window.innerWidth - width - 8))}px`;
+        activeTip.style.top = `${top}px`;
+    }
+
+    function scheduleHide() {
+        // Allow the pointer to move from the link onto the tooltip.
+        window.clearTimeout(hideTimer);
+        hideTimer = window.setTimeout(() => {
+            if (!activeLink?.matches(':hover, :focus-visible') && !activeTip?.matches(':hover')) hideTip();
+        }, 120);
+    }
+
+    document.querySelectorAll('[data-command-url]').forEach(example => {
+        const link = document.createElement('a');
+        link.href = example.textContent;
+        link.textContent = example.textContent;
+        const tip = document.getElementById(`tip-${link.hostname}`) || document.getElementById('tip-open');
+        link.setAttribute('aria-describedby', tip.id);
+        example.replaceWith(link);
+
+        function showTip() {
+            hideTip();
+            activeLink = link;
+            activeTip = tip;
+            tip.hidden = false;
+            tip.scrollTop = 0;
+            positionTip();
+        }
+        link.addEventListener('mouseenter', showTip);
+        link.addEventListener('focus', showTip);
+        link.addEventListener('mouseleave', scheduleHide);
+        link.addEventListener('blur', scheduleHide);
+        link.addEventListener('click', hideTip);
+    });
+    document.querySelectorAll('.command-tip').forEach(tip => tip.addEventListener('mouseleave', scheduleHide));
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') hideTip();
+    });
+    document.addEventListener('language-updated', positionTip);
+    window.addEventListener('resize', positionTip);
+    window.addEventListener('scroll', positionTip, { passive: true });
+}
+
+// Default to readable, copyable text until the browser identifies a Mac.
+const urlReference = document.getElementById('url-scheme');
+if (urlReference && preferences.isMac(navigator)) enableCommandLinks();
+
+// Copy the exact text shown, including the Terminal wrapper.
 document.querySelectorAll('.command-example > code').forEach((code, index) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -410,7 +482,6 @@ window.addEventListener('storage', event => {
     if (event.key === languageStorageKey || event.key === null) refreshLanguagePreference();
 });
 
-const urlReference = document.getElementById('url-scheme');
 const initialTranslation = setLanguage(initialLanguagePreference, { persist: false, announce: false });
 
 // Earlier sections can change height after the browser follows a bookmarked fragment.

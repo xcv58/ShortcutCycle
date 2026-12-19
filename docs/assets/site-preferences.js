@@ -38,10 +38,17 @@
     function resolveTheme(theme, prefersDark) {
         return normalizeTheme(theme) === 'system' ? (prefersDark ? 'dark' : 'light') : theme;
     }
+    function isMac({ userAgentData, platform, userAgent = '', maxTouchPoints = 0 }) {
+        if (userAgentData?.mobile || /iPhone|iPad|iPod|Android|Mobile/i.test(userAgent)) return false;
+        if (userAgentData?.platform) return userAgentData.platform === 'macOS';
+        // iPadOS can report MacIntel and a desktop user agent.
+        if (maxTouchPoints > 1) return false;
+        return platform ? /^Mac/.test(platform) : /\bMacintosh\b/.test(userAgent);
+    }
     function readStorage(key) {
         try { return root.localStorage.getItem(key); } catch { return null; }
     }
-    const api = { languages, normalizeLanguage, languageHint, languageURL, detectLanguage, normalizeTheme, resolveTheme, readStorage };
+    const api = { languages, normalizeLanguage, languageHint, languageURL, detectLanguage, normalizeTheme, resolveTheme, isMac, readStorage };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.ShortcutCyclePreferences = api;
     if (root.document) {

@@ -189,17 +189,43 @@ test('automation links lead to the on-page reference in every language', () => {
     }
 });
 
-test('FAQ and reference links open exactly the URL shown in each Terminal command', () => {
-    const examples = pages['index.html'].matchAll(/<div class="command-example">\s*<code>(.*?)<\/code>/g);
+test('command links require a Mac, including when an iPad requests desktop pages', () => {
+    assert.equal(preferences.isMac({ userAgentData: { platform: 'macOS' } }), true);
+    assert.equal(preferences.isMac({ platform: 'MacIntel', maxTouchPoints: 0 }), true);
+    assert.equal(preferences.isMac({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' }), true);
+    assert.equal(preferences.isMac({ platform: 'MacIntel', maxTouchPoints: 5,
+        userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' }), false);
+    assert.equal(preferences.isMac({ platform: 'MacIntel', userAgent: 'iPad Mobile' }), false);
+    assert.equal(preferences.isMac({ platform: 'MacIntel', userAgentData: { platform: 'Android' } }), false);
+    for (const platform of ['iPhone', 'iPad', 'Android', 'Win32', 'Linux x86_64', '']) {
+        assert.equal(preferences.isMac({ platform }), false, platform);
+    }
+});
+
+test('FAQ and reference commands default to plain text and mark only app URLs for linking', () => {
+    const home = pages['index.html'];
+    assert.doesNotMatch(home, /href="shortcutcycle:/);
+    assert.ok(home.includes(`<p data-i18n="url.copyOnly">${locales.en['url.copyOnly']}</p>`));
+    assert.ok(home.includes(`<p data-i18n="url.intro" hidden>${locales.en['url.intro']}</p>`));
+    const examples = home.matchAll(/<div class="command-example">\s*<code>(.*?)<\/code>/g);
     for (const [, example] of examples) {
         if (example.startsWith('sleep ')) {
-            assert.doesNotMatch(example, /<a\b/);
+            assert.doesNotMatch(example, /data-command-url/);
             continue;
         }
-        const link = example.match(/^open "<a href="(shortcutcycle:\/\/[^"]+)">([^<]+)<\/a>"$/);
-        assert.ok(link, example);
-        assert.equal(link[1], link[2]);
-        assert.doesNotMatch(link[1], /\$HOME|\s/);
+        assert.match(example, /^open "<span data-command-url>shortcutcycle:\/\/[^<"\s]+<\/span>"$/);
+        assert.doesNotMatch(example, /\$HOME/);
+    }
+});
+
+test('command tooltips include permission guidance and describe destructive actions', () => {
+    for (const [name, key] of Object.entries({
+        open: 'url.open', 'delete-group': 'url.delete',
+        'restore-backup': 'url.restoreTip', 'import-settings': 'url.importTip'
+    })) {
+        const tip = pages['index.html'].split(`id="tip-${name}" role="tooltip" hidden>`)[1]?.split('</div>')[0];
+        assert.ok(tip?.includes(locales.en[key]), name);
+        assert.ok(tip.includes(locales.en['url.permission']), name);
     }
 });
 
@@ -208,7 +234,7 @@ test('the static URL reference covers every documented command with parser-teste
     const section = pages['index.html'].match(/<section id="url-scheme"[\s\S]*?<\/section>/)[0];
     // URLDocumentationTests runs the Markdown examples through ShortcutCycleURLParser.
     const documented = new Set(markdown.match(/^open "shortcutcycle:\/\/[^"<]+"/gm));
-    const examples = [...section.matchAll(/<a href="(shortcutcycle:\/\/[^"]+)">/g)]
+    const examples = [...section.matchAll(/<span data-command-url>(shortcutcycle:\/\/[^<]+)<\/span>/g)]
         .map(([, url]) => `open "${url.replaceAll('&amp;', '&')}"`);
     const action = command => command.match(/shortcutcycle:\/\/([^?"]+)/)[1];
     for (const command of examples) assert.ok(documented.has(command), command);

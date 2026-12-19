@@ -579,7 +579,7 @@
                                 group to the automation tools you already use. For example:</p>
                             <div class="faq-command-list">
                                 <div class="command-example">
-                                    <code>open "<a href="shortcutcycle://cycle?group=Browsers">shortcutcycle://cycle?group=Browsers</a>"</code>
+                                    <code>open "<span data-command-url>shortcutcycle://cycle?group=Browsers</span>"</code>
                                 </div>
                             </div>
                             <p class="faq-answer-tail"><a href="#url-scheme" data-i18n="faq.automation.docsLink">Explore all automation commands</a>.</p>
@@ -590,13 +590,13 @@
                             <p class="faq-answer-intro" data-i18n-html="faq.automation.openAnswerIntro">Yes. Use these commands:</p>
                             <div class="faq-command-list">
                                 <div class="command-example">
-                                    <code>open "<a href="shortcutcycle://open-settings?tab=groups">shortcutcycle://open-settings?tab=groups</a>"</code>
+                                    <code>open "<span data-command-url>shortcutcycle://open-settings?tab=groups</span>"</code>
                                 </div>
                                 <div class="command-example">
-                                    <code>open "<a href="shortcutcycle://open-settings?tab=general">shortcutcycle://open-settings?tab=general</a>"</code>
+                                    <code>open "<span data-command-url>shortcutcycle://open-settings?tab=general</span>"</code>
                                 </div>
                                 <div class="command-example">
-                                    <code>open "<a href="shortcutcycle://open-backup-browser">shortcutcycle://open-backup-browser</a>"</code>
+                                    <code>open "<span data-command-url>shortcutcycle://open-backup-browser</span>"</code>
                                 </div>
                             </div>
                             <p class="faq-answer-tail"><a href="#url-scheme" data-i18n="faq.automation.docsLink">Explore all automation commands</a>.</p>
@@ -608,7 +608,7 @@
                                 save or load a setup and bring back a backup. For example:</p>
                             <div class="faq-command-list">
                                 <div class="command-example">
-                                    <code>open "<a href="shortcutcycle://restore-backup?index=2">shortcutcycle://restore-backup?index=2</a>"</code>
+                                    <code>open "<span data-command-url>shortcutcycle://restore-backup?index=2</span>"</code>
                                 </div>
                             </div>
                             <p class="faq-answer-tail"><span data-i18n="faq.automation.importAnswerTail">ShortcutCycle
@@ -670,8 +670,9 @@
             <section id="url-scheme" class="section section-divider" aria-labelledby="url-heading">
                 <div class="url-reference">
                     <h2 id="url-heading" data-i18n="url.title">URL Scheme Reference</h2>
-                    <p data-i18n="url.intro">Click a URL on your Mac to run it in ShortcutCycle. Some commands change groups or settings immediately. Copy the full command for Terminal or use just the URL in Apple Shortcuts.</p>
-                    <div class="command-example"><code>open "<a href="shortcutcycle://open-settings">shortcutcycle://open-settings</a>"</code></div>
+                    <p data-i18n="url.copyOnly">ShortcutCycle is available only on macOS. Copy these commands to use them on your Mac.</p>
+                    <p data-i18n="url.intro" hidden>Click a URL to run it in ShortcutCycle. Your browser or macOS may ask for permission to open the app. Some commands change groups or settings immediately.</p>
+                    <div class="command-example"><code>open "<span data-command-url>shortcutcycle://open-settings</span>"</code></div>
                     <details>
                         <summary>
                             <span data-i18n="url.switch">Switch apps and select groups</span>
@@ -679,13 +680,13 @@
                         </summary>
                         <div class="reference-body">
                             <p data-i18n-html="url.target">Replace <code>Browsers</code> with your group name. Only <code>cycle</code> can omit the group. It uses the selected group if enabled, then the first enabled group.</p>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://cycle?group=Browsers">shortcutcycle://cycle?group=Browsers</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://select-group?index=1">shortcutcycle://select-group?index=1</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://enable-group?group=Browsers">shortcutcycle://enable-group?group=Browsers</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://disable-group?group=Browsers">shortcutcycle://disable-group?group=Browsers</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://toggle-group?group=Browsers">shortcutcycle://toggle-group?group=Browsers</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://cycle?group=Browsers</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://select-group?index=1</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://enable-group?group=Browsers</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://disable-group?group=Browsers</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://toggle-group?group=Browsers</span>"</code></div>
                             <p data-i18n-html="url.priority">Choose a group by UUID, index (starting at 1), or name, in that order of priority. Names ignore case and match the first group. Use <code>list-groups</code> to find IDs and indices.</p>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://cycle?groupId=9B8E6AA2-3C63-4B63-BF8F-2D95B6E45D59">shortcutcycle://cycle?groupId=9B8E6AA2-3C63-4B63-BF8F-2D95B6E45D59</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://cycle?groupId=9B8E6AA2-3C63-4B63-BF8F-2D95B6E45D59</span>"</code></div>
                             <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>groupId (id) · index (groupindex) · group (name)</code></div>
                         </div>
                     </details>
@@ -696,16 +697,16 @@
                         </summary>
                         <div class="reference-body">
                             <p data-i18n="url.position">Give a new group a name. To rename or move an existing group, specify the new name or position. Positions start at 1. A position past the end moves the group to the bottom.</p>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://create-group?name=Editors">shortcutcycle://create-group?name=Editors</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://rename-group?group=Browsers&amp;newName=Web">shortcutcycle://rename-group?group=Browsers&amp;newName=Web</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://reorder-group?group=Web&amp;position=1">shortcutcycle://reorder-group?group=Web&amp;position=1</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://create-group?name=Editors</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://rename-group?group=Browsers&amp;newName=Web</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://reorder-group?group=Web&amp;position=1</span>"</code></div>
                             <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>name (group) · newName (to) · position (to)</code></div>
                             <p data-i18n="url.bundle">Use the bundle ID of an installed app. Adding the same app twice leaves the group unchanged.</p>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://add-app?group=Editors&amp;bundleId=com.microsoft.VSCode">shortcutcycle://add-app?group=Editors&amp;bundleId=com.microsoft.VSCode</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://remove-app?group=Browsers&amp;bundleId=com.google.Chrome">shortcutcycle://remove-app?group=Browsers&amp;bundleId=com.google.Chrome</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://add-app?group=Editors&amp;bundleId=com.microsoft.VSCode</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://remove-app?group=Browsers&amp;bundleId=com.google.Chrome</span>"</code></div>
                             <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>bundleId (app, bundle)</code></div>
                             <p class="reference-warning" data-i18n="url.delete">ShortcutCycle asks before deleting a group and its shortcut.</p>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://delete-group?group=Editors">shortcutcycle://delete-group?group=Editors</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://delete-group?group=Editors</span>"</code></div>
                         </div>
                     </details>
                     <details>
@@ -715,8 +716,8 @@
                         </summary>
                         <div class="reference-body">
                             <p data-i18n-html="url.results">List all groups or get one group with its apps and their bundle IDs. Both commands write to the same file asynchronously and ignore <code>output</code>. Wait for the file to update before reading it.</p>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://list-groups">shortcutcycle://list-groups</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://get-group?group=Browsers">shortcutcycle://get-group?group=Browsers</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://list-groups</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://get-group?group=Browsers</span>"</code></div>
                             <div class="command-example"><code>sleep 0.5 &amp;&amp; cat "$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/shortcutcycle-result.json"</code></div>
                             <p data-i18n="url.sample">Example result</p>
                             <pre><code>{
@@ -739,10 +740,10 @@
                         </summary>
                         <div class="reference-body">
                             <p data-i18n-html="url.tabs">Omit <code>tab</code> to open Settings without switching tabs. For the backup browser, you can also use <code>section</code>, <code>panel</code> or <code>view</code>.</p>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://open-settings?tab=groups">shortcutcycle://open-settings?tab=groups</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://open-settings?tab=general">shortcutcycle://open-settings?tab=general</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://open-backup-browser">shortcutcycle://open-backup-browser</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://open-settings?tab=backup">shortcutcycle://open-settings?tab=backup</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://open-settings?tab=groups</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://open-settings?tab=general</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://open-backup-browser</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://open-settings?tab=backup</span>"</code></div>
                             <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>open-settings (settings) · open-backup-browser (backup-browser, automatic-backups)</code></div>
                             <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>groups (group) · general (app, application) · backup (backups, backup-browser, automatic-backups)</code></div>
                         </div>
@@ -754,14 +755,14 @@
                         </summary>
                         <div class="reference-body">
                             <p data-i18n-html="url.keys">Supply both <code>key</code> and <code>value</code>. Case doesn’t matter. The first three settings accept any of the on or off values below.</p>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://set-setting?key=showHUD&amp;value=true">shortcutcycle://set-setting?key=showHUD&amp;value=true</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://set-setting?key=showShortcutInHUD&amp;value=false">shortcutcycle://set-setting?key=showShortcutInHUD&amp;value=false</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://set-setting?key=openAtLogin&amp;value=true">shortcutcycle://set-setting?key=openAtLogin&amp;value=true</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://set-setting?key=showHUD&amp;value=true</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://set-setting?key=showShortcutInHUD&amp;value=false</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://set-setting?key=openAtLogin&amp;value=true</span>"</code></div>
                             <div class="reference-values"><span data-i18n="url.on">On</span> <code>1 · true · yes · on · enabled</code></div>
                             <div class="reference-values"><span data-i18n="url.off">Off</span> <code>0 · false · no · off · disabled</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://set-setting?key=appTheme&amp;value=dark">shortcutcycle://set-setting?key=appTheme&amp;value=dark</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://set-setting?key=appTheme&amp;value=dark</span>"</code></div>
                             <div class="reference-values"><code>appTheme</code> <code>system (default) · light · dark</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://set-setting?key=selectedLanguage&amp;value=ja">shortcutcycle://set-setting?key=selectedLanguage&amp;value=ja</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://set-setting?key=selectedLanguage&amp;value=ja</span>"</code></div>
                             <div class="reference-values"><code>selectedLanguage</code> <code>system · en · de · fr · es · ja · pt-BR · zh-Hans · zh-Hant · it · ko · ar · nl · pl · tr · ru</code></div>
                             <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>key (name) · value (v) · showHUD (hud) · showShortcutInHUD (hudShortcut, showShortcut) · openAtLogin (launchAtLogin) · appTheme (theme, appearance) · selectedLanguage (language)</code></div>
                         </div>
@@ -773,15 +774,15 @@
                         </summary>
                         <div class="reference-body">
                             <p data-i18n="url.save">Create a backup or save pending changes immediately. Switching apps alone doesn’t create a new backup.</p>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://backup">shortcutcycle://backup</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://flush-auto-save">shortcutcycle://flush-auto-save</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://backup</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://flush-auto-save</span>"</code></div>
                             <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>flush-auto-save (flush-auto-backup, trigger-auto-save, trigger-auto-backup, autosave)</code></div>
                             <p class="reference-warning" data-i18n="url.confirm">Importing or restoring replaces your current groups and settings after you confirm.</p>
                             <p data-i18n-html="url.restore">Without a selector, ShortcutCycle restores the latest backup. It checks the path first, then the filename, then the index (1 is newest). Use the full filename, including its unique ID, without slashes or <code>..</code>.</p>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://restore-backup">shortcutcycle://restore-backup</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://restore-backup?index=2">shortcutcycle://restore-backup?index=2</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://restore-backup?name=backup%20checkpoint-42_537B401B-B5D0-4503-A7CD-FE6F8F42FA97.json">shortcutcycle://restore-backup?name=backup%20checkpoint-42_537B401B-B5D0-4503-A7CD-FE6F8F42FA97.json</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://restore-backup?path=~/tmp/backup.json">shortcutcycle://restore-backup?path=~/tmp/backup.json</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://restore-backup</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://restore-backup?index=2</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://restore-backup?name=backup%20checkpoint-42_537B401B-B5D0-4503-A7CD-FE6F8F42FA97.json</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://restore-backup?path=~/tmp/backup.json</span>"</code></div>
                             <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>restore-backup (restore) · path (file) · index (backupindex)</code></div>
                         </div>
                     </details>
@@ -792,10 +793,10 @@
                         </summary>
                         <div class="reference-body">
                             <p data-i18n-html="url.paths">Export uses the file shown below by default. Import requires a path. For export, import and restore, use an absolute path or a <code>file://</code> URL inside the app container. In these URLs, <code>~/</code> points to the app’s data folder.</p>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://export-settings">shortcutcycle://export-settings</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://export-settings?path=~/tmp/ShortcutCycle-Settings.json">shortcutcycle://export-settings?path=~/tmp/ShortcutCycle-Settings.json</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://export-settings</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://export-settings?path=~/tmp/ShortcutCycle-Settings.json</span>"</code></div>
                             <p class="reference-warning" data-i18n="url.confirm">Importing or restoring replaces your current groups and settings after you confirm.</p>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://import-settings?path=~/tmp/ShortcutCycle-Settings.json">shortcutcycle://import-settings?path=~/tmp/ShortcutCycle-Settings.json</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://import-settings?path=~/tmp/ShortcutCycle-Settings.json</span>"</code></div>
                             <div class="reference-values"><span data-i18n="url.aliases">Aliases</span> <code>export-settings (export) · import-settings (import) · path (file)</code></div>
                         </div>
                     </details>
@@ -807,8 +808,8 @@
                         <div class="reference-body">
                             <code>shortcutcycle://&lt;command&gt;?&lt;query&gt;</code>
                             <p data-i18n-html="url.encode">Encode special characters in parameter values. Use <code>%20</code> for a space. You can also put the command after <code>x-callback-url/</code>.</p>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://x-callback-url/cycle?group=Browsers">shortcutcycle://x-callback-url/cycle?group=Browsers</a>"</code></div>
-                            <div class="command-example"><code>open "<a href="shortcutcycle://x-callback-url/enable-group?index=2">shortcutcycle://x-callback-url/enable-group?index=2</a>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://x-callback-url/cycle?group=Browsers</span>"</code></div>
+                            <div class="command-example"><code>open "<span data-command-url>shortcutcycle://x-callback-url/enable-group?index=2</span>"</code></div>
                             <p data-i18n-html="url.debug">App Store and TestFlight builds use <code>shortcutcycle://</code>. Xcode Debug builds use <code>shortcutcycle-dev://</code> and keep results and backups in a separate container.</p>
                             <code>$HOME/Library/Containers/com.xcv58.ShortcutCycle.dev/Data/</code>
                         </div>
@@ -834,6 +835,23 @@
             <button type="button" id="theme-system" class="theme-reset" data-i18n="theme.useSystem">Use device appearance</button>
             <p data-i18n-html="footer.copyright">&copy; 2026 Jenny Media LLC. All rights reserved.</p>
         </footer>
+    </div>
+
+    <div class="command-tip" id="tip-open" role="tooltip" hidden>
+        <strong data-i18n="url.open">Open in ShortcutCycle</strong>
+        <span data-i18n="url.permission">Your browser or macOS may ask for permission to open the app.</span>
+    </div>
+    <div class="command-tip" id="tip-delete-group" role="tooltip" hidden>
+        <strong data-i18n="url.delete">ShortcutCycle asks before deleting a group and its shortcut.</strong>
+        <span data-i18n="url.permission">Your browser or macOS may ask for permission to open the app.</span>
+    </div>
+    <div class="command-tip" id="tip-import-settings" role="tooltip" hidden>
+        <strong data-i18n="url.importTip">After you confirm, ShortcutCycle replaces your groups and settings with the imported file’s contents.</strong>
+        <span data-i18n="url.permission">Your browser or macOS may ask for permission to open the app.</span>
+    </div>
+    <div class="command-tip" id="tip-restore-backup" role="tooltip" hidden>
+        <strong data-i18n="url.restoreTip">After you confirm, ShortcutCycle replaces your groups and settings with the backup.</strong>
+        <span data-i18n="url.permission">Your browser or macOS may ask for permission to open the app.</span>
     </div>
 
     <script src="assets/site.js"></script>

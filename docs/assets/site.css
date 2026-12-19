@@ -1149,6 +1149,28 @@ footer {
     text-underline-offset: 0.2em;
 }
 
+.command-tip {
+    position: fixed;
+    z-index: 1000;
+    transition-property: none;
+    width: min(21rem, 100vw - 24px);
+    overflow-y: auto;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-color);
+    box-shadow: 0 4px 18px var(--shadow);
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.command-tip strong {
+    display: block;
+    margin-bottom: 4px;
+}
+
 .faq-item a:hover,
 .command-example a:hover {
     color: var(--accent-hover);
