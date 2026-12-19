@@ -189,13 +189,27 @@ test('automation links lead to the on-page reference in every language', () => {
     }
 });
 
+test('FAQ and reference links open exactly the URL shown in each Terminal command', () => {
+    const examples = pages['index.html'].matchAll(/<div class="command-example">\s*<code>(.*?)<\/code>/g);
+    for (const [, example] of examples) {
+        if (example.startsWith('sleep ')) {
+            assert.doesNotMatch(example, /<a\b/);
+            continue;
+        }
+        const link = example.match(/^open "<a href="(shortcutcycle:\/\/[^"]+)">([^<]+)<\/a>"$/);
+        assert.ok(link, example);
+        assert.equal(link[1], link[2]);
+        assert.doesNotMatch(link[1], /\$HOME|\s/);
+    }
+});
+
 test('the static URL reference covers every documented command with parser-tested examples', () => {
     const markdown = fs.readFileSync(path.join(root, 'URL_SCHEME.md'), 'utf8');
     const section = pages['index.html'].match(/<section id="url-scheme"[\s\S]*?<\/section>/)[0];
     // URLDocumentationTests runs the Markdown examples through ShortcutCycleURLParser.
     const documented = new Set(markdown.match(/^open "shortcutcycle:\/\/[^"<]+"/gm));
-    const examples = [...section.matchAll(/<code>(open "shortcutcycle:\/\/[^"]+")<\/code>/g)]
-        .map(([, command]) => command.replaceAll('&amp;', '&'));
+    const examples = [...section.matchAll(/<a href="(shortcutcycle:\/\/[^"]+)">/g)]
+        .map(([, url]) => `open "${url.replaceAll('&amp;', '&')}"`);
     const action = command => command.match(/shortcutcycle:\/\/([^?"]+)/)[1];
     for (const command of examples) assert.ok(documented.has(command), command);
     assert.deepEqual(new Set(examples.map(action)), new Set([...documented].map(action)));

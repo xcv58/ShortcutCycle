@@ -175,6 +175,7 @@ open "shortcutcycle://flush-auto-save"
 open "shortcutcycle://restore-backup"
 open "shortcutcycle://restore-backup?index=2"
 open "shortcutcycle://restore-backup?name=backup%20checkpoint-42_537B401B-B5D0-4503-A7CD-FE6F8F42FA97.json"
+open "shortcutcycle://restore-backup?path=~/tmp/backup.json"
 open "shortcutcycle://restore-backup?path=$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/backup.json"
 open "shortcutcycle://restore-backup?file=$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/backup.json"
 ```
@@ -227,6 +228,8 @@ Examples:
 
 ```bash
 open "shortcutcycle://export-settings"
+open "shortcutcycle://export-settings?path=~/tmp/ShortcutCycle-Settings.json"
+open "shortcutcycle://import-settings?path=~/tmp/ShortcutCycle-Settings.json"
 open "shortcutcycle://export-settings?path=$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/ShortcutCycle-Settings.json"
 open "shortcutcycle://import-settings?path=$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/ShortcutCycle-Settings.json"
 open "shortcutcycle://export-settings?file=$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/ShortcutCycle-Settings.json"
@@ -259,7 +262,7 @@ open "shortcutcycle://x-callback-url/enable-group?index=2"
 - `import-settings` and `restore-backup` replace current groups/settings immediately.
 - `delete-group`, `import-settings`, and `restore-backup` show a confirmation dialog before proceeding.
 - For URL automation in sandboxed builds, explicit file paths for `export-settings`, `import-settings`, and `restore-backup?path=...` must stay inside the app container.
-- Use absolute paths or `file://` URLs for file-based commands.
+- Use absolute paths, `file://` URLs, or paths beginning with `~/`. In a sandboxed build, ShortcutCycle expands `~/` to its container’s data folder. This works in browser links as well as quoted Terminal commands. Only a shell expands `$HOME`.
 - Relative paths may resolve from the app process working directory, which is not stable.
 - URL-encode special characters and spaces (for example, use `%20`).
 - Query commands (`list-groups`, `get-group`) write results asynchronously to `$HOME/Library/Containers/com.xcv58.ShortcutCycle/Data/tmp/shortcutcycle-result.json`. Use `sleep 0.5` before reading the file in scripts.

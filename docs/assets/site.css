@@ -1139,12 +1139,18 @@ footer {
     transform: scale(0.98);
 }
 
-.faq-item a {
+.faq-item a,
+.command-example a {
     color: var(--accent);
     text-decoration: underline;
 }
 
-.faq-item a:hover {
+.command-example a {
+    text-underline-offset: 0.2em;
+}
+
+.faq-item a:hover,
+.command-example a:hover {
     color: var(--accent-hover);
 }
 
