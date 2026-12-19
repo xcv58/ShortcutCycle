@@ -534,17 +534,18 @@ function trackSectionNavigation() {
     for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
         window.addEventListener(event, () => { hash = ''; }, { passive: true });
     }
-    window.addEventListener('hashchange', () => {
+    window.addEventListener('hashchange', event => {
         hash = location.hash;
-        // Back restores the scroll position but can leave Enter targeting an
-        // offscreen app command. Return focus without disturbing that scroll.
         const active = document.activeElement;
-        const previous = active?.closest('.homepage main > section[id]');
-        if (previous && hash !== `#${previous.id}`) {
-            sourceControl(`#${previous.id}`)?.focus({ preventScroll: true });
+        const destination = document.getElementById(hash.slice(1));
+        if (active?.closest('.homepage main > section[id]') && active !== destination) {
+            // A reader can tab from FAQ into Automation without changing the URL.
+            // Use the departing fragment so Back never leaves a hidden command active.
+            const source = sourceControl(new URL(event.oldURL).hash) || document.getElementById('main-content');
+            source.focus({ preventScroll: true });
         } else if (active && active === sourceControl(hash)) {
             // Forward can likewise leave focus on the now offscreen header.
-            document.getElementById(hash.slice(1))?.focus({ preventScroll: true });
+            destination?.focus({ preventScroll: true });
         }
     });
     // Repeated clicks on the current fragment do not fire hashchange.

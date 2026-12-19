@@ -314,7 +314,7 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone' }
                 });
                 return tips.get(id);
             }
-            if (['faq', 'url-scheme'].includes(id)) {
+            if (['main-content', 'demos', 'faq', 'url-scheme'].includes(id)) {
                 return {
                     id, focus() { document.activeElement = this; },
                     matches: () => true, getBoundingClientRect: () => ({ top: 420 }),
@@ -340,13 +340,18 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone' }
     const loaded = new Promise(resolve => document.addEventListener('language-updated', resolve, { once: true }));
     navigate?.(window, hash => {
         window.dispatchEvent(new Event('pointerdown'));
-        location.hash = hash;
-        window.dispatchEvent(new Event('popstate'));
-        window.dispatchEvent(new Event('hashchange'));
+        changeFragment(window, hash);
     });
     release();
     await loaded;
     return { scrolled, links, tips, document, window, storage };
+}
+
+function changeFragment(window, hash) {
+    const oldURL = window.location.href;
+    window.location.hash = hash;
+    window.dispatchEvent(new Event('popstate'));
+    window.dispatchEvent(Object.assign(new Event('hashchange'), { oldURL, newURL: window.location.href }));
 }
 
 // The test DOM uses EventTarget, which does not bubble events from individual links.
@@ -414,7 +419,7 @@ test('a tooltip below a URL clears the stacked Copy button', async () => {
     assert.ok(parseFloat(tip.style.top) > link.row.getBoundingClientRect().bottom);
 });
 
-test('Back and Forward move focus between a command section and its current navigation control', async () => {
+test('Back and Forward follow the original navigation link even after tabbing into Automation', async () => {
     for (const compact of [false, true]) {
         const { document, window, links } = await loadReference({ platform: 'MacIntel' });
         function focus(options) {
@@ -425,28 +430,38 @@ test('Back and Forward move focus between a command section and its current navi
         const header = {
             querySelector(selector) {
                 if (selector === '.menu-toggle:not([hidden])') return compact ? menu : null;
-                return selector === 'a[href="#url-scheme"]' ? source : null;
+                return sources.find(link => selector === `a[href="${link.hash}"]`);
             }
         };
-        const source = {
-            hash: '#url-scheme', focus,
+        const sources = ['#faq', '#demos', '#url-scheme'].map(hash => ({
+            hash, focus,
             closest(selector) {
-                if (selector === 'a[href^="#"]') return source;
+                if (selector === 'a[href^="#"]') return this;
                 return selector.includes('.site-header') ? header : null;
             }
-        };
-        dispatchFrom(document, source, 'click', { button: 0 });
-        window.location.hash = source.hash;
-        window.dispatchEvent(new Event('hashchange'));
-        document.activeElement = links.get('shortcutcycle://export-settings');
-        document.activeElement.section = document.getElementById('url-scheme');
-        window.location.hash = '';
-        window.dispatchEvent(new Event('hashchange'));
-        assert.equal(document.activeElement, compact ? menu : source);
-        window.location.hash = source.hash;
-        window.dispatchEvent(new Event('hashchange'));
-        assert.equal(document.activeElement.id, 'url-scheme');
+        }));
+        for (const source of sources) {
+            document.activeElement = source;
+            dispatchFrom(document, source, 'click', { button: 0 });
+            changeFragment(window, source.hash);
+            window.dispatchEvent(new Event('wheel'));
+            document.activeElement = links.get('shortcutcycle://export-settings');
+            document.activeElement.section = document.getElementById('url-scheme');
+            changeFragment(window, '');
+            assert.equal(document.activeElement, compact ? menu : source, source.hash);
+            changeFragment(window, source.hash);
+            assert.equal(document.activeElement.id, source.hash.slice(1));
+        }
     }
+});
+
+test('Back clears command focus when the fragment has no recorded source', async () => {
+    const { document, window, links } = await loadReference({ platform: 'MacIntel', initialHash: '#faq' });
+    document.activeElement = links.get('shortcutcycle://export-settings');
+    document.activeElement.section = document.getElementById('url-scheme');
+    changeFragment(window, '');
+    assert.equal(document.activeElement.id, 'main-content');
+    assert.match(pages['index.html'], /<main [^>]*id="main-content"[^>]*tabindex="-1"/);
 });
 
 test('following a section link during startup preserves a pending language choice', async () => {
