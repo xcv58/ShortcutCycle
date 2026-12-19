@@ -2,7 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
-## [1.13] - Unreleased
+## [1.14] - Unreleased
+
+### Changed
+- Group editing reuses macOS shortcut reservations across redraws and checks them again before assigning a shortcut.
+- Settings imports and backup restores check macOS shortcut reservations once per validation pass.
+
+## [1.13] - Released
 
 ### Changed
 - **App Store release version**: Advanced the marketing version to 1.13 and prepared build 145 after the approved 1.12 release closed that upload train. There are no user-facing behavior changes from 1.12.

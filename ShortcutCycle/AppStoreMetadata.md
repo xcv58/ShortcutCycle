@@ -12,8 +12,9 @@ Cycle apps by group, instantly.
 ## Promotional Text
 Stop endlessly tabbing. Group your apps by context—Web, Code, Social—and cycle through them with dedicated hotkeys. Build muscle memory and flow.
 
-## What's New (1.13)
-This maintenance update keeps ShortcutCycle current for App Store distribution. It contains no user-facing changes from version 1.12.
+## What's New (1.14)
+- Switch between groups and edit group names more smoothly in Settings.
+- Check shortcuts faster when importing settings or restoring a backup.
 
 ## App Icon
 `ShortcutCycle/ShortcutCycle/Assets.xcassets/AppIcon.appiconset/1024.png`

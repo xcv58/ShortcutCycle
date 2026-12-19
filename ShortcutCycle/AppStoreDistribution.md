@@ -53,18 +53,18 @@ Both local archives and Xcode Cloud builds use the same version-sync script:
 
 ### Optional overrides
 ```sh
-SC_BUILD_NUMBER=123 /bin/sh scripts/sync_project_version.sh
+SC_BUILD_NUMBER=155 /bin/sh scripts/sync_project_version.sh
 SC_CI_BUILD_OFFSET=2000 /bin/sh scripts/sync_project_version.sh
-SC_MARKETING_VERSION=1.13 /bin/sh scripts/sync_project_version.sh
+SC_MARKETING_VERSION=1.14 /bin/sh scripts/sync_project_version.sh
 ```
 
-Version `1.12` is approved and its upload train is closed. Build `144` was rejected because it still used version `1.12`. The replacement upload uses version `1.13`, build `145`. To prepare those values explicitly:
+Apple closed the `1.13` upload train after approval and rejected builds `152` through `154`. The project now targets version `1.14` with build `155` as its baseline. To set both values from the previous baseline, run the following command from the `ShortcutCycle/` directory.
 
 ```sh
-SC_BUILD_NUMBER=145 SC_MARKETING_VERSION=1.13 /bin/sh scripts/sync_project_version.sh
+SC_BUILD_NUMBER=155 SC_MARKETING_VERSION=1.14 /bin/sh scripts/sync_project_version.sh
 ```
 
-After that upload, the checked-in build `145` baseline produces build `146` for the next local archive. Check the latest approved App Store version before uploading; if `1.13` has been approved, advance the marketing version again.
+The checked-in build `155` baseline produces build `156` for the next local archive. Check TestFlight for the latest uploaded build and the App Store for the latest approved version before uploading.
 
 ## 4. Launch Checklist
 - [ ] Agreements: the Paid Applications Agreement is active in Business.
