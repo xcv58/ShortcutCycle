@@ -20,13 +20,10 @@ enum MenuBarLayout {
 }
 
 struct MenuBarGroupSummary {
-    let preview: ArraySlice<AppItem>
     let running: Int
     let total: Int
 
     init(group: AppGroup, runningBundleIDs: Set<String>) {
-        // Keep the user's order, independent of the HUD's recent-app order.
-        preview = group.apps.prefix(2)
         total = group.apps.count
         running = group.apps.reduce(into: 0) { count, app in
             if runningBundleIDs.contains(app.bundleIdentifier) { count += 1 }
@@ -345,7 +342,11 @@ private struct MenuBarGroupRow: View {
         HStack(spacing: 0) {
             Button(action: edit) {
                 HStack(spacing: 0) {
-                    icons
+                    Image(systemName: "folder.fill")
+                        .foregroundStyle(group.isEnabled ? Color.accentColor : .gray)
+                        .frame(width: 18)
+                        .padding(.leading, 8)
+                        .accessibilityHidden(true)
                     Text(verbatim: group.name)
                         .fontWeight(.medium)
                         .lineLimit(1)
@@ -397,27 +398,6 @@ private struct MenuBarGroupRow: View {
             .help(toggleTitle)
         }
         .frame(height: MenuBarLayout.rowHeight)
-    }
-
-    private var icons: some View {
-        ZStack {
-            if summary.preview.isEmpty {
-                Image(systemName: "square.dashed")
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
-            } else {
-                let single = summary.total == 1
-                ForEach(summary.preview) { app in
-                    let first = summary.preview.first?.id == app.id
-                    AppIconThumbnailView(app: app, size: single ? 30 : 25, fallbackFontSize: 18, onIconResolved: nil)
-                        .offset(x: single ? 0 : (first ? -6 : 6), y: single ? 0 : (first ? -3 : 3))
-                        .zIndex(first ? 1 : 0)
-                }
-            }
-        }
-        .frame(width: 44, height: 32)
-        .opacity(group.isEnabled ? 1 : 0.55)
-        .accessibilityHidden(true)
     }
 }
 

@@ -12,42 +12,35 @@ final class MenuBarViewTests: XCTestCase {
         (0..<count).map { AppItem(bundleIdentifier: "org.example.app\($0)", name: "App \($0)") }
     }
 
-    func testIconsFollowConfiguredOrderAndCountsCoverTheWholeGroup() {
+    func testRunningCountsCoverTheWholeGroup() {
         let items = apps(20)
-        var group = AppGroup(name: "Everything", apps: items, mruOrder: [items[19].bundleIdentifier])
+        let group = AppGroup(name: "Everything", apps: items)
         var running = Set(items.suffix(9).map(\.bundleIdentifier))
         running.insert("org.example.unrelated")
         let initial = MenuBarGroupSummary(group: group, runningBundleIDs: running)
-        XCTAssertEqual(initial.preview, items.prefix(2))
         XCTAssertEqual(initial.fraction, "9/20")
         XCTAssertEqual(initial.description(language: "en"), "9 of 20 running")
 
         running.insert(items[0].bundleIdentifier)
         let launched = MenuBarGroupSummary(group: group, runningBundleIDs: running)
-        XCTAssertEqual(launched.preview, initial.preview)
         XCTAssertEqual(launched.fraction, "10/20")
 
-        group.moveApp(from: IndexSet(integer: 19), to: 0)
-        let reordered = MenuBarGroupSummary(group: group, runningBundleIDs: [])
-        XCTAssertEqual(Array(reordered.preview), [items[19], items[0]])
-        XCTAssertEqual(reordered.fraction, "0/20")
+        let stopped = MenuBarGroupSummary(group: group, runningBundleIDs: [])
+        XCTAssertEqual(stopped.fraction, "0/20")
     }
 
     func testEmptySingleAndDisabledGroups() {
         var group = AppGroup(name: "Test", isEnabled: false)
         let empty = MenuBarGroupSummary(group: group, runningBundleIDs: [])
-        XCTAssertTrue(empty.preview.isEmpty)
         XCTAssertEqual(empty.fraction, "—")
         XCTAssertEqual(empty.description(language: "en"), "No apps in this group yet.")
 
         let items = apps(2)
         group.addApp(items[0])
         let single = MenuBarGroupSummary(group: group, runningBundleIDs: [items[0].bundleIdentifier])
-        XCTAssertEqual(single.preview, items.prefix(1))
         XCTAssertEqual(single.fraction, "1/1")
         group.addApp(items[1])
         let pair = MenuBarGroupSummary(group: group, runningBundleIDs: [items[1].bundleIdentifier])
-        XCTAssertEqual(Array(pair.preview), items)
         XCTAssertEqual(pair.fraction, "1/2")
     }
 
@@ -69,6 +62,44 @@ final class MenuBarViewTests: XCTestCase {
         XCTAssertEqual(MenuBarLayout.listHeight(groupCount: 1), MenuBarLayout.rowHeight)
         XCTAssertEqual(MenuBarLayout.listHeight(groupCount: 10), 10 * MenuBarLayout.rowHeight)
         XCTAssertEqual(MenuBarLayout.listHeight(groupCount: 50), MenuBarLayout.listHeight(groupCount: 10))
+    }
+
+    func testDeleteConfirmationKeepsItsTargetWhenMenuSelectionChanges() async throws {
+        let suite = "MenuBarDeletionTests-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = GroupStore(userDefaults: defaults, autoBackupEnabled: false)
+        let original = try XCTUnwrap(store.selectedGroup)
+        let other = try XCTUnwrap(store.groups.first { $0.id != original.id })
+        let host = NSHostingController(rootView: MainView().environmentObject(store).environmentObject(LocaleObserver()))
+        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 1000, height: 600),
+                              styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.contentViewController = host
+        defer {
+            if let sheet = window.attachedSheet { window.endSheet(sheet) }
+            window.orderOut(nil)
+            window.contentViewController = nil
+        }
+        window.orderBack(nil)
+        host.view.layoutSubtreeIfNeeded()
+        NotificationCenter.default.post(name: .deleteGroupRequested, object: nil)
+
+        func deleteButton(in view: NSView) -> NSButton? {
+            if let button = view as? NSButton, button.hasDestructiveAction { return button }
+            return view.subviews.lazy.compactMap { deleteButton(in: $0) }.first
+        }
+        for _ in 0..<80 {
+            if let content = window.attachedSheet?.contentView, deleteButton(in: content) != nil { break }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        let content = try XCTUnwrap(window.attachedSheet?.contentView)
+        let delete = try XCTUnwrap(deleteButton(in: content))
+        // The menu can still open a different group while the sheet is visible.
+        store.selectedGroupId = other.id
+        host.view.layoutSubtreeIfNeeded()
+        delete.performClick(nil)
+        XCTAssertFalse(store.groups.contains { $0.id == original.id })
+        XCTAssertEqual(store.selectedGroup?.id, other.id)
     }
 
     func testEditingADisabledGroupAndSwitchingItOnAreIndependent() async throws {

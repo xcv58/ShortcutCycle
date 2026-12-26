@@ -93,7 +93,7 @@ We believe tools should be for everyone. ShortcutCycle is built with accessibili
 4. Record a global shortcut (e.g., `Option + 1`).
 5. Press the shortcut to open the first app or cycle between them!
 
-Click a group in the menu bar popup to edit it in Settings, even when its shortcut is disabled. The switch on the right turns that group’s shortcut on or off. Each row shows the first two apps in your chosen order. **Running** counts the whole group, so `2/5` means two of its five apps are open.
+Click a group in the menu bar popup to edit it in Settings, even when its shortcut is disabled. The switch on the right turns that group’s shortcut on or off. **Running** counts the whole group, so `2/5` means two of its five apps are open.
 
 > **Tip:** Hold the shortcut key to peek at the HUD and automatically cycle through your apps!
 
