@@ -45,6 +45,7 @@ struct MenuBarGroupSummary {
 
 /// Menu bar popover view showing quick access to groups
 struct MenuBarView: View {
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @EnvironmentObject var store: GroupStore
     @StateObject private var launchAtLogin = LaunchAtLoginManager.shared
@@ -165,7 +166,7 @@ struct MenuBarView: View {
                             highlighted: isHighlighted(group)
                         ) {
                             store.selectedGroupId = group.id
-                            openSettings(.groups)
+                            showSettings(.groups)
                         }
                     }
                 }
@@ -225,19 +226,25 @@ struct MenuBarView: View {
         })
     }
 
+    private func showSettings(_ tab: URLSettingsTab?) {
+        dismiss()
+        openSettings(tab)
+    }
+
     private var actions: some View {
         HStack(spacing: 2) {
             MenuBarButton(title: "Settings...".localized(language: selectedLanguage), icon: "gear") {
-                openSettings(nil)
+                showSettings(nil)
             }
             Spacer(minLength: 0)
             MenuBarButton(title: "Send Feedback...".localized(language: selectedLanguage), icon: "bubble.left", iconOnly: true) {
+                dismiss()
                 openURL(AppSupportLinks.feedback)
             }
             if WelcomeExperiencePolicy.shouldShowReplayControl(hasDismissedWelcome: hasDismissedWelcome) {
                 MenuBarButton(title: "Show welcome again".localized(language: selectedLanguage), icon: "sparkles", iconOnly: true) {
                     WelcomeExperiencePolicy.prepareReplay()
-                    openSettings(.groups)
+                    showSettings(.groups)
                 }
             }
             Divider().frame(height: 16)
