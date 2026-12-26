@@ -787,11 +787,11 @@
 
     <!-- Custom GLightbox theme styles -->
     <style>
-        /* A late entrance animation can still raise opacity on an inactive slide.
-           Allow the selected image and normal outgoing transition only. */
+        /* GLightbox slide keyframes set visibility explicitly. Override them
+           without cancelling animationend or hiding normal outgoing slides. */
         .glightbox-clean .gslide:not(.screenshot-ready),
         .glightbox-clean .gslide:not(.current):not(.prev) {
-            visibility: hidden;
+            visibility: hidden !important;
         }
 
         /* An unrelated load can hide the library's spinner via an inline style. */
@@ -805,12 +805,12 @@
             color: var(--text-primary);
         }
 
-        /* GLightbox reads dimensions immediately after writing them. Even the
-           site's 0.01ms reduced-motion transitions defer sizing by a frame. */
+        /* Avoid delaying caption visibility and sizing by a frame under the
+           site's reduced-motion rule. Keep the vendor's swipe transitions. */
         @media (prefers-reduced-motion: reduce) {
-            .glightbox-clean .gslide-image img,
-            .glightbox-clean .gslide-description {
-                transition-property: none;
+            .glightbox-clean .gslide,
+            .glightbox-clean .gslide * {
+                transition-property: opacity, transform;
             }
         }
 

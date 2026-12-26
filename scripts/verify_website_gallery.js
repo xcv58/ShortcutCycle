@@ -23,30 +23,44 @@
         return style.visibility === 'visible' && style.display !== 'none' && Number(style.opacity) > 0;
     }
 
-    document.addEventListener('load', hold, true);
     let gallery;
+    async function verifySelection(earlier, selected, button) {
+        const loader = gallery.querySelector('.gloader');
+        await until(() => pending.has(earlier) && pending.has(selected), 'Both images must start loading');
+        document.removeEventListener('load', hold, true);
+        async function expectLoaderOnly(duration) {
+            const end = performance.now() + duration;
+            do {
+                if (visible(earlier) || visible(selected)) throw new Error('A slide appeared before the selection loaded');
+                if (!visible(loader)) throw new Error('The loading indicator disappeared too early');
+                await wait(16);
+            } while (performance.now() < end);
+        }
+        button.click();
+        await expectLoaderOnly(400); // Slide transition
+        release(earlier);
+        await expectLoaderOnly(650); // Late image's slide or zoom animation
+        release(selected);
+        await until(() => visible(selected) && !visible(earlier) && !visible(loader)
+            && gallery.querySelectorAll('.gslide.current').length === 1, 'Expected the selected image alone');
+    }
+
+    document.addEventListener('load', hold, true);
     try {
         document.querySelector('a.glightbox').click();
         gallery = document.querySelector('.glightbox-container');
-        const [first, second] = gallery.querySelectorAll('.gslide');
-        const loader = gallery.querySelector('.gloader');
-        await until(() => pending.has(first) && pending.has(second), 'Both images must start loading');
-        document.removeEventListener('load', hold, true);
-        gallery.querySelector('.gnext').click();
-        await until(() => second.classList.contains('current') && !first.classList.contains('prev'),
-            'Navigation did not finish');
-        release(first);
-        // Check the incoming animation as well as its final state.
-        const end = performance.now() + 650;
-        do {
-            if (visible(first) || visible(second)) throw new Error('A slide appeared before the selection loaded');
-            if (!visible(loader)) throw new Error('The loading indicator disappeared too early');
-            await wait(16);
-        } while (performance.now() < end);
-        release(second);
-        await until(() => visible(second) && !visible(first) && !visible(loader)
-            && gallery.querySelectorAll('.gslide.current').length === 1, 'Expected Grid View alone');
-        return 'PASS: the first image stayed hidden and the loader remained visible until Grid View loaded';
+        const slides = [...gallery.querySelectorAll('.gslide')];
+        const previous = gallery.querySelector('.gprev');
+        await verifySelection(slides[0], slides[1], gallery.querySelector('.gnext'));
+
+        // Wrap backward to exercise the slide keyframes instead of the opening zoom.
+        previous.click();
+        await until(() => visible(slides[0]) && !slides[1].classList.contains('prev'), 'Expected the first slide');
+        document.addEventListener('load', hold, true);
+        previous.click();
+        await until(() => !slides[0].classList.contains('prev'), 'Wraparound did not finish');
+        await verifySelection(slides.at(-1), slides.at(-2), previous);
+        return 'PASS: forward and wraparound navigation kept only the loader visible while waiting';
     } finally {
         document.removeEventListener('load', hold, true);
         gallery?.querySelector('.gclose').click();
