@@ -40,6 +40,16 @@ struct MenuBarGroupSummary {
     }
 }
 
+/// Keep small labels legible when a bright window shows through the menu.
+private struct MenuBarDetailStyle: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        if environment.colorScheme == .dark || environment.colorSchemeContrast == .increased {
+            return .primary
+        }
+        return .primary.opacity(0.8)
+    }
+}
+
 /// Menu bar popover view showing quick access to groups
 struct MenuBarView: View {
     @Environment(\.dismiss) private var dismiss
@@ -94,7 +104,7 @@ struct MenuBarView: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 6)
         .frame(width: MenuBarLayout.width)
-        .background(VisualEffectView(material: .menu, blendingMode: .behindWindow))
+        // MenuBarExtra already draws the window material. Only override its appearance.
         .background(WindowAppearanceApplier(colorScheme: effectiveTheme.colorScheme))
         .preferredColorScheme(effectiveTheme.colorScheme)
         .onAppear {
@@ -134,7 +144,7 @@ struct MenuBarView: View {
             if !store.groups.isEmpty {
                 Text("Running".localized(language: selectedLanguage))
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(MenuBarDetailStyle())
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .frame(width: MenuBarLayout.runningWidth)
@@ -149,7 +159,7 @@ struct MenuBarView: View {
     private var groupList: some View {
         if store.groups.isEmpty {
             Text("No groups created yet".localized(language: selectedLanguage))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(MenuBarDetailStyle())
                 .frame(height: MenuBarLayout.listHeight(groupCount: 0))
         } else {
             ScrollView {
@@ -274,7 +284,7 @@ private struct MenuBarButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: icon)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(MenuBarDetailStyle())
                     .frame(width: 16)
                 if !iconOnly { Text(title) }
             }
@@ -333,7 +343,7 @@ struct MenuBarShortcutBadge: View {
         }
         .font(.callout.weight(.medium))
         .lineLimit(1)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(MenuBarDetailStyle())
         .padding(.horizontal, 5)
         .padding(.vertical, 2)
         .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
@@ -375,7 +385,7 @@ private struct MenuBarGroupRow: View {
                         .font(.callout.monospacedDigit())
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(MenuBarDetailStyle())
                         .frame(width: MenuBarLayout.runningWidth)
                     ZStack {
                         if let shortcut {
@@ -409,53 +419,38 @@ private struct MenuBarGroupRow: View {
     }
 }
 
-struct VisualEffectView: NSViewRepresentable {
-    let material: NSVisualEffectView.Material
-    let blendingMode: NSVisualEffectView.BlendingMode
-    
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let visualEffectView = NSVisualEffectView()
-        visualEffectView.material = material
-        visualEffectView.blendingMode = blendingMode
-        visualEffectView.state = .active
-        return visualEffectView
-    }
-    
-    func updateNSView(_ visualEffectView: NSVisualEffectView, context: Context) {
-        visualEffectView.material = material
-        visualEffectView.blendingMode = blendingMode
-    }
-}
-
 #Preview {
     MenuBarView()
         .environmentObject(GroupStore.shared)
 }
 
 struct WindowAppearanceApplier: NSViewRepresentable {
-    var colorScheme: ColorScheme?
-    
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        DispatchQueue.main.async {
-            updateWindowAppearance(for: view)
-        }
-        return view
+    let colorScheme: ColorScheme?
+
+    func makeNSView(context: Context) -> AppearanceView {
+        AppearanceView()
     }
-    
-    func updateNSView(_ nsView: NSView, context: Context) {
-        DispatchQueue.main.async {
-            updateWindowAppearance(for: nsView)
-        }
+
+    func updateNSView(_ nsView: AppearanceView, context: Context) {
+        nsView.colorScheme = colorScheme
     }
-    
-    private func updateWindowAppearance(for view: NSView) {
-        guard let window = view.window else { return }
-        
-        if let colorScheme = colorScheme {
-            window.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-        } else {
-            window.appearance = nil // Reset to system
+
+    final class AppearanceView: NSView {
+        var colorScheme: ColorScheme? {
+            didSet { applyAppearance() }
+        }
+
+        // MenuBarExtra can finish its first SwiftUI update before it attaches the window.
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            applyAppearance()
+        }
+
+        private func applyAppearance() {
+            guard let window else { return }
+            let name: NSAppearance.Name? = colorScheme.map { $0 == .dark ? .darkAqua : .aqua }
+            guard window.appearance?.name != name else { return }
+            window.appearance = name.flatMap { NSAppearance(named: $0) }
         }
     }
 }

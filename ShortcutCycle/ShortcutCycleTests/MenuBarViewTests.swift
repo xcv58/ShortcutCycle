@@ -13,6 +13,21 @@ final class MenuBarViewTests: XCTestCase {
         (0..<count).map { AppItem(bundleIdentifier: "org.example.app\($0)", name: "App \($0)") }
     }
 
+    func testSavedAppearanceAppliesOnWindowAttachmentAndFollowsChanges() throws {
+        let view = WindowAppearanceApplier.AppearanceView()
+        view.colorScheme = .dark
+        let window = NSWindow()
+        let content = try XCTUnwrap(window.contentView)
+        content.addSubview(view)
+        XCTAssertEqual(window.appearance?.name, .darkAqua)
+
+        view.colorScheme = .light
+        XCTAssertEqual(window.appearance?.name, .aqua)
+
+        view.colorScheme = nil
+        XCTAssertNil(window.appearance)
+    }
+
     func testRunningCountsCoverTheWholeGroup() {
         let items = apps(20)
         let group = AppGroup(name: "Everything", apps: items)
