@@ -26,8 +26,7 @@
 "Click to add currently open apps to this group." = "点击以将当前打开的应用添加到此群组。";
 "No apps in this group yet." = "此群组中还没有应用。";
 "Running Apps" = "正在运行的应用";
-"app" = "个应用";
-"apps" = "个应用";
+"%ld apps" = "%ld 个应用";
 "No apps added yet. Drag apps here or click the drop zone below." = "尚未添加应用。将应用拖到此处或点击下方的放置区域。";
 "Select a group to edit" = "选择要编辑的群组";
 "Drop or click to add apps" = "拖放或点击以添加应用";

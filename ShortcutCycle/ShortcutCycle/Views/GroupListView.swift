@@ -218,8 +218,7 @@ struct GroupSidebarDetails: View {
     }
 
     private var countLabel: String {
-        let unit = (appCount == 1 ? "app" : "apps").localized(language: language)
-        return "\(appCount) \(unit)"
+        String.localizedAppCount(appCount, language: language)
     }
 
     var fullDescription: String {

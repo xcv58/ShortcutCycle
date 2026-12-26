@@ -169,7 +169,7 @@ struct GroupEditView: View {
 
                 Spacer()
 
-                Text("\(group.apps.count) \(group.apps.count == 1 ? "app".localized(language: selectedLanguage) : "apps".localized(language: selectedLanguage))")
+                Text(verbatim: String.localizedAppCount(group.apps.count, language: selectedLanguage))
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -724,14 +724,7 @@ struct GroupShortcutEditor: View {
 
     @MainActor
     private func applyShortcut(_ shortcut: KeyboardShortcuts.Shortcut?) {
-        let previousShortcut = currentShortcut
-        guard !store.needsGroupRecovery, previousShortcut != shortcut else { return }
-        if let previousShortcut {
-            store.rememberShortcut(previousShortcut, for: groupId)
-        }
-
-        KeyboardShortcuts.setShortcut(shortcut, for: shortcutName)
-        store.configurationDidChange()
+        guard store.setGroupShortcut(shortcut, for: groupId) else { return }
         refreshShortcutState()
     }
 

@@ -26,8 +26,7 @@
 "Click to add currently open apps to this group." = "Click to add currently open apps to this group.";
 "No apps in this group yet." = "No apps in this group yet.";
 "Running Apps" = "Running Apps";
-"app" = "app";
-"apps" = "apps";
+"%ld apps" = "%ld apps";
 "No apps added yet. Drag apps here or click the drop zone below." = "No apps added yet. Drag apps here or click the drop zone below.";
 "Select a group to edit" = "Select a group to edit";
 "Drop or click to add apps" = "Drop or click to add apps";

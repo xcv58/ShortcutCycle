@@ -26,8 +26,7 @@
 "Click to add currently open apps to this group." = "Şu anda açık olan uygulamaları bu gruba eklemek için tıklayın.";
 "No apps in this group yet." = "Bu grupta henüz uygulama yok.";
 "Running Apps" = "Çalışan uygulamalar";
-"app" = "uygulama";
-"apps" = "uygulamalar";
+"%ld apps" = "%ld uygulama";
 "No apps added yet. Drag apps here or click the drop zone below." = "Henüz uygulama eklenmedi. Uygulamaları buraya sürükleyin veya aşağıdaki alana tıklayın.";
 "Select a group to edit" = "Düzenlemek için bir grup seçin";
 "Drop or click to add apps" = "Uygulama eklemek için sürükleyin veya tıklayın";

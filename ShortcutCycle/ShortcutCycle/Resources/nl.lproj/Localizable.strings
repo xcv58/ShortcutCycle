@@ -26,8 +26,7 @@
 "Click to add currently open apps to this group." = "Klik om momenteel geopende apps aan deze groep toe te voegen.";
 "No apps in this group yet." = "Er zitten nog geen apps in deze groep.";
 "Running Apps" = "Actieve apps";
-"app" = "app";
-"apps" = "apps";
+"%ld apps" = "%ld apps";
 "No apps added yet. Drag apps here or click the drop zone below." = "Nog geen apps toegevoegd. Sleep apps hierheen of klik op het gebied hieronder.";
 "Select a group to edit" = "Selecteer een groep om te bewerken";
 "Drop or click to add apps" = "Sleep of klik om apps toe te voegen";

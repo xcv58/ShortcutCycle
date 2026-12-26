@@ -26,8 +26,7 @@
 "Click to add currently open apps to this group." = "Kliknij, aby dodać obecnie otwarte aplikacje do tej grupy.";
 "No apps in this group yet." = "W tej grupie nie ma jeszcze aplikacji.";
 "Running Apps" = "Uruchomione aplikacje";
-"app" = "aplikacja";
-"apps" = "aplikacje";
+"%ld apps" = "%ld aplikacji";
 "No apps added yet. Drag apps here or click the drop zone below." = "Brak dodanych aplikacji. Przeciągnij aplikacje tutaj lub kliknij obszar poniżej.";
 "Select a group to edit" = "Wybierz grupę do edycji";
 "Drop or click to add apps" = "Upuść lub kliknij, aby dodać aplikacje";
