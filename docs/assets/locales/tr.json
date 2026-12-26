@@ -34,6 +34,8 @@
   "gallery.dark": "Koyu",
   "gallery.previous": "Önceki",
   "gallery.next": "Sonraki",
+  "gallery.loadError": "Bu ekran görüntüsü yüklenemedi.",
+  "gallery.retry": "Tekrar dene",
   "gallery.lightSelected": "Açık ekran görüntüleri seçildi",
   "gallery.darkSelected": "Koyu ekran görüntüleri seçildi",
   "screenshots.hud.light": "Uygulama önizlemesi — açık",

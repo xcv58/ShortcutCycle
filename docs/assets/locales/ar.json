@@ -34,6 +34,8 @@
   "gallery.dark": "داكن",
   "gallery.previous": "السابق",
   "gallery.next": "التالي",
+  "gallery.loadError": "تعذّر تحميل لقطة الشاشة هذه.",
+  "gallery.retry": "إعادة المحاولة",
   "gallery.lightSelected": "تم اختيار لقطات المظهر الفاتح",
   "gallery.darkSelected": "تم اختيار لقطات المظهر الداكن",
   "screenshots.hud.light": "معاينة التطبيقات — المظهر الفاتح",

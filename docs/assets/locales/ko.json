@@ -34,6 +34,8 @@
   "gallery.dark": "다크",
   "gallery.previous": "이전",
   "gallery.next": "다음",
+  "gallery.loadError": "스크린샷을 불러올 수 없습니다.",
+  "gallery.retry": "다시 시도",
   "gallery.lightSelected": "라이트 모드 스크린샷을 표시합니다",
   "gallery.darkSelected": "다크 모드 스크린샷을 표시합니다",
   "screenshots.hud.light": "앱 전환 미리보기 — 라이트",

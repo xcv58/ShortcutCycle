@@ -286,7 +286,6 @@ function applyScreenshotTheme(theme, options = {}) {
 
     if (lock) isScreenshotThemeOverridden = true;
     if (announce) announceScreenshotTheme(theme);
-    document.dispatchEvent(new CustomEvent('screenshots-theme-updated'));
 }
 
 function syncScreenshotThemeWithPage() {

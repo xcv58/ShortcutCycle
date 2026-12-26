@@ -34,6 +34,8 @@
   "gallery.dark": "Тёмное",
   "gallery.previous": "Назад",
   "gallery.next": "Далее",
+  "gallery.loadError": "Не удалось загрузить этот снимок экрана.",
+  "gallery.retry": "Повторить",
   "gallery.lightSelected": "Выбраны светлые снимки экрана",
   "gallery.darkSelected": "Выбраны тёмные снимки экрана",
   "screenshots.hud.light": "Панель переключения — светлая",

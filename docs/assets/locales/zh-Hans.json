@@ -29,6 +29,8 @@
   "gallery.dark": "深色",
   "gallery.previous": "上一张",
   "gallery.next": "下一张",
+  "gallery.loadError": "无法加载此截图。",
+  "gallery.retry": "重试",
   "gallery.lightSelected": "已选择浅色截图",
   "gallery.darkSelected": "已选择深色截图",
   "screenshots.hud.light": "App 切换预览（浅色）",

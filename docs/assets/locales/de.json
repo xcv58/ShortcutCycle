@@ -34,6 +34,8 @@
   "gallery.dark": "Dunkel",
   "gallery.previous": "Zurück",
   "gallery.next": "Weiter",
+  "gallery.loadError": "Dieser Screenshot konnte nicht geladen werden.",
+  "gallery.retry": "Erneut versuchen",
   "gallery.lightSelected": "Helle Screenshots ausgewählt",
   "gallery.darkSelected": "Dunkle Screenshots ausgewählt",
   "screenshots.hud.light": "App-Vorschau – hell",

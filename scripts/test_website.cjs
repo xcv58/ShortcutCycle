@@ -295,7 +295,7 @@ test('each export example explains its overwrite behavior before the command', (
 });
 
 // Exercise the real startup and language request handling with a delayed locale response.
-async function loadReference({ initialHash = '', navigate, platform = 'iPhone' } = {}) {
+async function loadReference({ initialHash = '', navigate, platform = 'iPhone', screenshots = [] } = {}) {
     const location = new URL('https://s.jenny.media/?lang=ru' + initialHash);
     const storage = new Map();
     const localStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
@@ -346,7 +346,10 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone' }
             return ['language-announcement', 'language-status', 'backToTop', 'theme-toggle', 'theme-system'].includes(id)
                 ? control : null;
         },
-        querySelectorAll: selector => selector === '[data-command-url]' ? examples : [],
+        querySelectorAll(selector) {
+            if (selector === '.screenshot-variant' || selector === '.glightbox') return screenshots;
+            return selector === '[data-command-url]' ? examples : [];
+        },
         querySelector: selector => selector === 'title' || selector.startsWith('[data-i18n=') ? control : null
     });
     let release;
@@ -363,11 +366,192 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone' }
     navigate?.(window, hash => {
         window.dispatchEvent(new Event('pointerdown'));
         changeFragment(window, hash);
-    });
+    }, document);
     release();
     await loaded;
     return { scrolled, links, tips, document, window, storage };
 }
+
+function setupGallery(window, document) {
+    const setup = [...pages['index.html'].matchAll(/<script>([\s\S]*?)<\/script>/g)]
+        .find(([, script]) => script.includes('window.GLightbox'))[1];
+    vm.runInNewContext(setup, { window, document, URL });
+}
+
+function screenshotLink(key) {
+    const image = { setAttribute(name, value) { this[name] = value; } };
+    return Object.assign(new EventTarget(), {
+        dataset: {
+            screenshotKey: key, lightHref: key + '-light.webp', darkHref: key + '-dark.webp',
+            lightTitle: locales.en[`screenshots.${key}.light`]
+        },
+        setAttribute(name, value) {
+            if (name === 'data-title') this.dataset.title = value;
+            else this[name] = value;
+        },
+        querySelector: selector => selector === 'img' ? image : null,
+        click() { return this.dispatchEvent(new Event('click', { cancelable: true })); }
+    });
+}
+
+test('translations leave the open gallery intact and late images cannot resize a reopened gallery', async () => {
+    const screenshots = [screenshotLink('hud'), screenshotLink('general')];
+    const sessions = [];
+    await loadReference({
+        screenshots,
+        navigate(window, _, document) {
+            window.GLightbox = ({ elements }) => ({
+                on(event, handler) { if (event === 'close') this.close = handler; },
+                openAt(index) {
+                    this.slide = elements[index];
+                    this.captionWidth = 900;
+                    // GLightbox's delayed resize writes to the instance's current caption.
+                    sessions.push({ viewer: this, finishDetachedImage: () => { this.captionWidth = 0; } });
+                }
+            });
+            setupGallery(window, document);
+            assert.equal(screenshots[0].click(), false);
+        }
+    });
+    const first = sessions[0];
+    assert.equal(screenshots[0].dataset.title, locales.ru['screenshots.hud.light']);
+    assert.equal(first.viewer.slide.title, locales.en['screenshots.hud.light']);
+    screenshots[1].click();
+    assert.equal(sessions.length, 1, 'only one viewer can be open');
+    first.viewer.close();
+    screenshots[1].click();
+    const second = sessions[1];
+    assert.equal(second.viewer.slide.href, 'general-light.webp');
+    assert.equal(second.viewer.slide.title, locales.ru['screenshots.general.light']);
+    first.finishDetachedImage();
+    assert.equal(second.viewer.captionWidth, 900);
+    second.viewer.close();
+    screenshots[0].click();
+    second.finishDetachedImage();
+    assert.equal(sessions[2].viewer.captionWidth, 900, 'isolate even without a translation between opens');
+});
+
+test('navigating past a slow screenshot keeps only the selected slide visible', () => {
+    const links = [screenshotLink('hud'), screenshotLink('grid')];
+    const handlers = {};
+    let selected;
+    let resized;
+    const viewer = {
+        on(event, handler) { handlers[event] = handler; },
+        openAt(index) { selected = index; },
+        getActiveSlideIndex() { return selected; },
+        getActiveSlide() { return slides[selected]; },
+        resize(slide) { resized = slide ?? slides[selected]; }
+    };
+    setupGallery({ GLightbox: () => viewer }, { querySelectorAll: () => links });
+    links[0].click();
+    selected = 1;
+    // GLightbox applies 'current' before emitting slide_after_load, even when
+    // the user has already moved on. Complete the requests in reverse order.
+    const slides = links.map(() => {
+        const classList = new Set();
+        classList.contains = name => classList.has(name);
+        classList.remove = (...names) => names.forEach(name => classList.delete(name));
+        return { classList };
+    });
+    function finish(slideIndex) {
+        const slideNode = slides[slideIndex];
+        slideNode.classList.add('current');
+        handlers.slide_after_load({ slideNode, slideIndex });
+    }
+    slides[0].classList.add('prev');
+    viewer.resize(slides[1]);
+    viewer.resize();
+    assert.equal(resized, undefined, 'do not constrain the caption to the loading placeholder');
+    finish(1);
+    assert.equal(resized, slides[1]);
+    finish(0);
+    viewer.resize(slides[0]);
+    assert.equal(resized, slides[1], 'a smaller fallback cannot set the active caption width');
+    selected = 0;
+    viewer.resize(slides[0]);
+    assert.equal(resized, slides[0], 'allow resizing the same slide when selected again');
+    assert.deepEqual([...slides[0].classList], ['screenshot-ready']);
+    assert.deepEqual([...slides[1].classList], ['current', 'screenshot-ready']);
+});
+
+test('a failed preload tries its original theme preview once and offers retry only when selected', () => {
+    const links = [screenshotLink('hud'), screenshotLink('grid')];
+    const thumbnail = links[1].querySelector('img');
+    thumbnail.srcset = 'grid-small.webp 900w, grid.webp 1800w';
+    links[1].href = 'grid.webp?v=2';
+    links[1].dataset.title = 'Grid View Light';
+    let errorHandler, selected = 0, notice;
+    const events = {};
+    const viewer = {
+        on(event, handler) { events[event] = handler; },
+        openAt(index) { selected = index; },
+        getActiveSlideIndex() { return selected; },
+        getActiveSlide: () => ({ closest: () => ({ append(panel) { notice = panel; } }) })
+    };
+    const makeNotice = () => {
+        const title = {};
+        const button = Object.assign(new EventTarget(), { dataset: {} });
+        return Object.assign(new EventTarget(), {
+            querySelector: selector => selector === 'strong' ? title : button,
+            remove() { notice = null; }
+        });
+    };
+    setupGallery({ GLightbox: () => viewer }, {
+        baseURI: 'https://example.com/gallery/',
+        querySelectorAll: () => links,
+        getElementById: () => ({ firstElementChild: { cloneNode: makeNotice } })
+    });
+    links[0].click();
+    thumbnail.srcset = 'grid-dark-small.webp 900w, grid-dark.webp 1800w';
+    const slideNode = {
+        isConnected: true, closest: () => null,
+        addEventListener(event, handler, capture) {
+            assert.equal(event, 'error');
+            assert.equal(capture, true);
+            errorHandler = handler;
+        }
+    };
+    events.slide_before_load({ slideNode, slideIndex: 1 });
+    const requests = [];
+    const target = { matches: () => true, set src(url) { requests.push(url); } };
+    errorHandler({ target });
+    errorHandler({ target });
+    assert.deepEqual(requests, ['grid-small.webp']);
+    assert.equal(notice, undefined);
+    selected = 1;
+    events.slide_before_change();
+    assert.equal(notice.querySelector('strong').textContent, 'Grid View Light');
+    selected = 0;
+    events.slide_before_change();
+    assert.equal(notice, null);
+    selected = 1;
+    events.slide_before_change();
+    notice.querySelector('button').dispatchEvent(new Event('click'));
+    assert.equal(notice, null);
+    assert.equal(requests.length, 2);
+    const full = new URL(requests[1]);
+    assert.equal(full.pathname, '/gallery/grid.webp');
+    assert.equal(full.searchParams.get('v'), '2');
+    assert.ok(full.searchParams.get('retry'));
+    errorHandler({ target });
+    const preview = new URL(requests[2]);
+    assert.equal(preview.pathname, '/gallery/grid-small.webp');
+    assert.equal(preview.searchParams.get('retry'), full.searchParams.get('retry'));
+    slideNode.isConnected = false;
+    errorHandler({ target });
+    assert.equal(notice, null);
+});
+
+test('screenshot links still work when the gallery library is unavailable', async () => {
+    const link = screenshotLink('hud');
+    await loadReference({
+        screenshots: [link],
+        navigate(window, _, document) { setupGallery(window, document); }
+    });
+    assert.equal(link.click(), true);
+    assert.equal(link.href, 'hud-light.webp');
+});
 
 function changeFragment(window, hash) {
     const oldURL = window.location.href;

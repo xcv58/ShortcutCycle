@@ -34,6 +34,8 @@
   "gallery.dark": "Escuro",
   "gallery.previous": "Anterior",
   "gallery.next": "Próxima",
+  "gallery.loadError": "Não foi possível carregar esta captura de tela.",
+  "gallery.retry": "Tentar novamente",
   "gallery.lightSelected": "Capturas claras selecionadas",
   "gallery.darkSelected": "Capturas escuras selecionadas",
   "screenshots.hud.light": "Prévia dos apps — modo claro",

@@ -29,6 +29,8 @@
   "gallery.dark": "Dark",
   "gallery.previous": "Previous",
   "gallery.next": "Next",
+  "gallery.loadError": "Couldn’t load this screenshot.",
+  "gallery.retry": "Try again",
   "gallery.lightSelected": "Light screenshots selected",
   "gallery.darkSelected": "Dark screenshots selected",
   "screenshots.hud.light": "App switching preview, light appearance",
