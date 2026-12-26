@@ -363,11 +363,41 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone' }
     navigate?.(window, hash => {
         window.dispatchEvent(new Event('pointerdown'));
         changeFragment(window, hash);
-    });
+    }, document);
     release();
     await loaded;
     return { scrolled, links, tips, document, window, storage };
 }
+
+test('a late translation leaves the open gallery intact and refreshes it once on close', async () => {
+    const setup = [...pages['index.html'].matchAll(/<script>([\s\S]*?)<\/script>/g)]
+        .find(([, script]) => script.includes('window.GLightbox'))[1];
+    const events = new EventTarget();
+    const calls = [];
+    const { document } = await loadReference({
+        navigate(window, _, document) {
+            window.GLightbox = () => ({
+                on: (event, handler) => events.addEventListener(event, handler),
+                reload: () => calls.push('reload'),
+                destroy: () => calls.push('destroy')
+            });
+            vm.runInNewContext(setup, { window, document });
+            events.dispatchEvent(new Event('open'));
+        }
+    });
+    // The real locale response has now arrived. A second appearance update can
+    // happen before the user finishes navigating the enlarged screenshots.
+    assert.deepEqual(calls, []);
+    document.dispatchEvent(new Event('screenshots-theme-updated'));
+    assert.deepEqual(calls, []);
+    events.dispatchEvent(new Event('close'));
+    assert.deepEqual(calls, ['reload']);
+    events.dispatchEvent(new Event('open'));
+    events.dispatchEvent(new Event('close'));
+    assert.deepEqual(calls, ['reload']);
+    document.dispatchEvent(new Event('screenshots-theme-updated'));
+    assert.deepEqual(calls, ['reload', 'reload']);
+});
 
 function changeFragment(window, hash) {
     const oldURL = window.location.href;

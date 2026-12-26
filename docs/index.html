@@ -745,21 +745,29 @@
     <script src="assets/vendor/glightbox/glightbox.min.js"></script>
     <script>
         // The bundled clean skin positions the controls. Site colors follow the page theme via CSS.
-        function createLightbox() {
-            return window.GLightbox({
+        if (typeof window.GLightbox === 'function') {
+            const lightbox = window.GLightbox({
                 selector: '.glightbox',
                 touchNavigation: true,
                 loop: true,
                 autoplayVideos: false,
                 skin: 'clean'
             });
-        }
-
-        if (typeof window.GLightbox === 'function') {
-            let lightbox = createLightbox();
+            // Translations can finish after a screenshot opens. Keep this set of
+            // slides stable until the viewer closes, then read the latest links.
+            let galleryOpen = false;
+            let reloadPending = false;
+            lightbox.on('open', () => { galleryOpen = true; });
+            lightbox.on('close', () => {
+                galleryOpen = false;
+                if (reloadPending) {
+                    reloadPending = false;
+                    lightbox.reload();
+                }
+            });
             document.addEventListener('screenshots-theme-updated', () => {
-                lightbox.destroy();
-                lightbox = createLightbox();
+                if (galleryOpen) reloadPending = true;
+                else lightbox.reload();
             });
         }
     </script>
