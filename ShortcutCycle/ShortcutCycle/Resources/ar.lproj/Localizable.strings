@@ -78,6 +78,8 @@
 /* Settings Shortcut */
 "Settings Window" = "نافذة الإعدادات";
 "Shortcuts" = "اختصارات";
+"Automation Guide" = "دليل الأتمتة";
+"Opens the automation guide in your browser." = "يفتح دليل الأتمتة في المتصفح.";
 "Record Shortcut" = "سجل اختصاراً";
 "Press Shortcut" = "اضغط على الاختصار";
 "Shortcut Already Used" = "الاختصار مستخدم بالفعل";

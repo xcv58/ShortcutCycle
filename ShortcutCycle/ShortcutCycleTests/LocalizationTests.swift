@@ -12,6 +12,16 @@ final class LocalizationTests: XCTestCase {
         LanguageManager.shared.supportedLanguages.map(\.code)
     }
     
+    func testAutomationGuideLinksToWebsiteSectionForEachAppLanguage() {
+        let base = "https://s.jenny.media/#url-scheme"
+        XCTAssertEqual(AppSupportLinks.automationGuide(language: "system").absoluteString, base)
+        XCTAssertEqual(AppSupportLinks.automationGuide(language: "unknown").absoluteString, base)
+        for language in supportedLanguages {
+            let url = AppSupportLinks.automationGuide(language: language)
+            XCTAssertEqual(url.absoluteString, "https://s.jenny.media/?lang=\(language)#url-scheme")
+        }
+    }
+
     /// Parse a Localizable.strings file and return all keys
     private func parseLocalizationKeys(from url: URL) -> Set<String> {
         // First try parsing as a property list dictionary, which correctly handles

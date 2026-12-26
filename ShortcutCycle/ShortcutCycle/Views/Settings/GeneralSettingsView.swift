@@ -302,6 +302,18 @@ struct GeneralSettingsView: View {
                     KeyboardShortcutReferencePopover(selectedLanguage: selectedLanguage)
                 }
 
+                Link(destination: AppSupportLinks.automationGuide(language: selectedLanguage)) {
+                    HStack {
+                        Label("Automation Guide".localized(language: selectedLanguage), systemImage: "book")
+                        Spacer()
+                        Image(systemName: "arrow.up.forward")
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .help("Opens the automation guide in your browser.".localized(language: selectedLanguage))
+                .accessibilityHint("Opens the automation guide in your browser.".localized(language: selectedLanguage))
+
                 if WelcomeExperiencePolicy.shouldShowReplayControl(hasDismissedWelcome: hasDismissedWelcome) {
                     Button("Show welcome again".localized(language: selectedLanguage)) {
                         WelcomeExperiencePolicy.prepareReplay()

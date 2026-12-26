@@ -78,6 +78,8 @@
 /* Settings Shortcut */
 "Settings Window" = "Ventana de ajustes";
 "Shortcuts" = "Atajos";
+"Automation Guide" = "Guía de automatización";
+"Opens the automation guide in your browser." = "Abre la guía de automatización en el navegador.";
 "Record Shortcut" = "Grabar atajo";
 "Press Shortcut" = "Pulsar atajo";
 "Shortcut Already Used" = "Atajo ya usado";

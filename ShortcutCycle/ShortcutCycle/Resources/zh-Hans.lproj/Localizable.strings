@@ -78,6 +78,8 @@
 /* Settings Shortcut */
 "Settings Window" = "设置窗口";
 "Shortcuts" = "快捷键";
+"Automation Guide" = "自动化指南";
+"Opens the automation guide in your browser." = "在浏览器中打开自动化指南。";
 "Record Shortcut" = "设置快捷键";
 "Press Shortcut" = "按下快捷键";
 "Shortcut Already Used" = "快捷键已被使用";

@@ -78,6 +78,8 @@
 /* Settings Shortcut */
 "Settings Window" = "Окно настроек";
 "Shortcuts" = "Горячие клавиши";
+"Automation Guide" = "Руководство по автоматизации";
+"Opens the automation guide in your browser." = "Открывает руководство по автоматизации в браузере.";
 "Record Shortcut" = "Добавить";
 "Press Shortcut" = "Запись…";
 "Shortcut Already Used" = "Сочетание уже используется";

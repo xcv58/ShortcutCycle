@@ -78,6 +78,8 @@
 /* Settings Shortcut */
 "Settings Window" = "設定ウィンドウ";
 "Shortcuts" = "ショートカット";
+"Automation Guide" = "オートメーションガイド";
+"Opens the automation guide in your browser." = "ブラウザでオートメーションガイドを開きます。";
 "Record Shortcut" = "キーを記録";
 "Press Shortcut" = "キーを押してください";
 "Shortcut Already Used" = "ショートカットは使用済みです";

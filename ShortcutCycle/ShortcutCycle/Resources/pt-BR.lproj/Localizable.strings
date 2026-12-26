@@ -78,6 +78,8 @@
 /* Settings Shortcut */
 "Settings Window" = "Janela de Configurações";
 "Shortcuts" = "Atalhos";
+"Automation Guide" = "Guia de automação";
+"Opens the automation guide in your browser." = "Abre o guia de automação no navegador.";
 "Record Shortcut" = "Gravar Atalho";
 "Press Shortcut" = "Digite o Atalho";
 "Shortcut Already Used" = "Atalho já usado";
