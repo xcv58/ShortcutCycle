@@ -784,16 +784,25 @@
                 lightbox.on('slide_before_load', ({ slideNode, slideIndex }) => {
                     const { href, preview } = slides[slideIndex];
                     let triedPreview = false;
+                    let retryTime;
+                    function imageURL(source) {
+                        // An explicit retry must bypass cached failures for both sizes.
+                        if (!retryTime) return source;
+                        const url = new URL(source, document.baseURI);
+                        url.searchParams.set('retry', retryTime);
+                        return url.href;
+                    }
                     slideNode.addEventListener('error', ({ target }) => {
                         if (!target.matches('img') || !slideNode.isConnected || slideNode.closest('.glightbox-closing')) return;
                         if (preview && !triedPreview) {
                             triedPreview = true;
-                            target.src = preview;
+                            target.src = imageURL(preview);
                             return;
                         }
                         retries.set(slideIndex, () => {
                             triedPreview = false;
-                            target.src = href;
+                            retryTime = Date.now();
+                            target.src = imageURL(href);
                         });
                         if (slideIndex === lightbox.getActiveSlideIndex()) showCurrentError();
                     }, true);
@@ -829,6 +838,12 @@
                     galleryOpen = true;
                     handleScreenshotErrors(lightbox, slides);
                     lightbox.on('close', () => { galleryOpen = false; });
+                    // GLightbox 3.3.1 schedules resize(slide) after animating in,
+                    // but writes to the selected caption even for an older preview.
+                    const resize = lightbox.resize;
+                    lightbox.resize = slide => {
+                        if (!slide || slide === lightbox.getActiveSlide()) resize.call(lightbox, slide);
+                    };
                     lightbox.on('slide_after_load', ({ slideNode, slideIndex }) => {
                         // GLightbox 3.3.1 marks a slide loaded before the image arrives
                         // and may start animating it in after the user has moved on.

@@ -375,7 +375,7 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone', 
 function setupGallery(window, document) {
     const setup = [...pages['index.html'].matchAll(/<script>([\s\S]*?)<\/script>/g)]
         .find(([, script]) => script.includes('window.GLightbox'))[1];
-    vm.runInNewContext(setup, { window, document });
+    vm.runInNewContext(setup, { window, document, URL });
 }
 
 function screenshotLink(key) {
@@ -440,7 +440,8 @@ test('navigating past a slow screenshot keeps only the selected slide visible', 
         on(event, handler) { handlers[event] = handler; },
         openAt(index) { selected = index; },
         getActiveSlideIndex() { return selected; },
-        resize() { resized = selected; }
+        getActiveSlide() { return slides[selected]; },
+        resize(slide) { resized = slide ?? slides[selected]; }
     };
     setupGallery({ GLightbox: () => viewer }, { querySelectorAll: () => links });
     links[0].click();
@@ -459,8 +460,13 @@ test('navigating past a slow screenshot keeps only the selected slide visible', 
     }
     slides[0].classList.add('prev');
     finish(1);
-    assert.equal(resized, 1);
+    assert.equal(resized, slides[1]);
     finish(0);
+    viewer.resize(slides[0]);
+    assert.equal(resized, slides[1], 'a smaller fallback cannot set the active caption width');
+    selected = 0;
+    viewer.resize(slides[0]);
+    assert.equal(resized, slides[0], 'allow resizing the same slide when selected again');
     assert.deepEqual([...slides[0].classList], ['screenshot-ready']);
     assert.deepEqual([...slides[1].classList], ['current', 'screenshot-ready']);
 });
@@ -469,7 +475,7 @@ test('a failed preload tries its original theme preview once and offers retry on
     const links = [screenshotLink('hud'), screenshotLink('grid')];
     const thumbnail = links[1].querySelector('img');
     thumbnail.srcset = 'grid-small.webp 900w, grid.webp 1800w';
-    links[1].href = 'grid.webp';
+    links[1].href = 'grid.webp?v=2';
     links[1].dataset.title = 'Grid View Light';
     let errorHandler, selected = 0, notice;
     const events = {};
@@ -488,6 +494,7 @@ test('a failed preload tries its original theme preview once and offers retry on
         });
     };
     setupGallery({ GLightbox: () => viewer }, {
+        baseURI: 'https://example.com/gallery/',
         querySelectorAll: () => links,
         getElementById: () => ({ firstElementChild: { cloneNode: makeNotice } })
     });
@@ -518,9 +525,15 @@ test('a failed preload tries its original theme preview once and offers retry on
     events.slide_before_change();
     notice.querySelector('button').dispatchEvent(new Event('click'));
     assert.equal(notice, null);
-    assert.deepEqual(requests, ['grid-small.webp', 'grid.webp']);
+    assert.equal(requests.length, 2);
+    const full = new URL(requests[1]);
+    assert.equal(full.pathname, '/gallery/grid.webp');
+    assert.equal(full.searchParams.get('v'), '2');
+    assert.ok(full.searchParams.get('retry'));
     errorHandler({ target });
-    assert.deepEqual(requests, ['grid-small.webp', 'grid.webp', 'grid-small.webp']);
+    const preview = new URL(requests[2]);
+    assert.equal(preview.pathname, '/gallery/grid-small.webp');
+    assert.equal(preview.searchParams.get('retry'), full.searchParams.get('retry'));
     slideNode.isConnected = false;
     errorHandler({ target });
     assert.equal(notice, null);

@@ -77,6 +77,25 @@
         await verifySelection(slides.at(-1), slides.at(-2), previous);
         await closeGallery();
 
+        // A late 900px preview must not resize the selected full-size caption.
+        const [slow, current] = openGallery();
+        await until(() => pending.has(slow) && pending.has(current), 'Missing delayed requests');
+        fail(slow);
+        await until(() => pending.has(slow), 'Missing smaller preview');
+        document.removeEventListener('load', hold, true);
+        release(current);
+        gallery.querySelector('.gnext').click();
+        const caption = current.querySelector('.gslide-description');
+        // With reduced motion the transition can end before the first caption resize.
+        await until(() => visible(current) && !slow.classList.contains('prev')
+            && (window.innerWidth <= 768 || caption.offsetWidth === current.querySelector('img').offsetWidth),
+            'Grid View did not settle');
+        const width = caption.offsetWidth;
+        release(slow);
+        await wait(550); // Include the delayed resize and entrance animation.
+        if (!visible(current) || caption.offsetWidth !== width) throw new Error('Late preview changed the selection');
+        await closeGallery();
+
         // Fail the first full-size image and both sizes of the preloaded neighbor.
         const [first, second] = openGallery();
         await until(() => pending.has(first) && pending.has(second), 'Missing image requests');
