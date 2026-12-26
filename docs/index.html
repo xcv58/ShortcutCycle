@@ -744,30 +744,33 @@
     <!-- GLightbox JavaScript (vendored locally) -->
     <script src="assets/vendor/glightbox/glightbox.min.js"></script>
     <script>
-        // The bundled clean skin positions the controls. Site colors follow the page theme via CSS.
         if (typeof window.GLightbox === 'function') {
-            const lightbox = window.GLightbox({
-                selector: '.glightbox',
-                touchNavigation: true,
-                loop: true,
-                autoplayVideos: false,
-                skin: 'clean'
-            });
-            // Translations can finish after a screenshot opens. Keep this set of
-            // slides stable until the viewer closes, then read the latest links.
+            const links = Array.from(document.querySelectorAll('.glightbox'));
             let galleryOpen = false;
-            let reloadPending = false;
-            lightbox.on('open', () => { galleryOpen = true; });
-            lightbox.on('close', () => {
-                galleryOpen = false;
-                if (reloadPending) {
-                    reloadPending = false;
-                    lightbox.reload();
-                }
-            });
-            document.addEventListener('screenshots-theme-updated', () => {
-                if (galleryOpen) reloadPending = true;
-                else lightbox.reload();
+            links.forEach((link, index) => {
+                link.addEventListener('click', event => {
+                    if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    if (galleryOpen) return;
+
+                    // Snapshot the current language and theme on open. A fresh viewer
+                    // keeps a late image resize from touching the next session's caption.
+                    const lightbox = window.GLightbox({
+                        elements: links.map(item => ({
+                            href: item.href,
+                            title: item.dataset.title,
+                            alt: item.querySelector('img').alt,
+                            type: 'image'
+                        })),
+                        touchNavigation: true,
+                        loop: true,
+                        autoplayVideos: false,
+                        skin: 'clean'
+                    });
+                    galleryOpen = true;
+                    lightbox.on('close', () => { galleryOpen = false; });
+                    lightbox.openAt(index);
+                });
             });
         }
     </script>

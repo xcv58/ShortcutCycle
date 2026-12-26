@@ -295,7 +295,7 @@ test('each export example explains its overwrite behavior before the command', (
 });
 
 // Exercise the real startup and language request handling with a delayed locale response.
-async function loadReference({ initialHash = '', navigate, platform = 'iPhone' } = {}) {
+async function loadReference({ initialHash = '', navigate, platform = 'iPhone', screenshots = [] } = {}) {
     const location = new URL('https://s.jenny.media/?lang=ru' + initialHash);
     const storage = new Map();
     const localStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
@@ -346,7 +346,10 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone' }
             return ['language-announcement', 'language-status', 'backToTop', 'theme-toggle', 'theme-system'].includes(id)
                 ? control : null;
         },
-        querySelectorAll: selector => selector === '[data-command-url]' ? examples : [],
+        querySelectorAll(selector) {
+            if (selector === '.screenshot-variant' || selector === '.glightbox') return screenshots;
+            return selector === '[data-command-url]' ? examples : [];
+        },
         querySelector: selector => selector === 'title' || selector.startsWith('[data-i18n=') ? control : null
     });
     let release;
@@ -369,34 +372,73 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone' }
     return { scrolled, links, tips, document, window, storage };
 }
 
-test('a late translation leaves the open gallery intact and refreshes it once on close', async () => {
+function setupGallery(window, document) {
     const setup = [...pages['index.html'].matchAll(/<script>([\s\S]*?)<\/script>/g)]
         .find(([, script]) => script.includes('window.GLightbox'))[1];
-    const events = new EventTarget();
-    const calls = [];
-    const { document } = await loadReference({
+    vm.runInNewContext(setup, { window, document });
+}
+
+function screenshotLink(key) {
+    const image = { setAttribute(name, value) { this[name] = value; } };
+    return Object.assign(new EventTarget(), {
+        dataset: {
+            screenshotKey: key, lightHref: key + '-light.webp', darkHref: key + '-dark.webp',
+            lightTitle: locales.en[`screenshots.${key}.light`]
+        },
+        setAttribute(name, value) {
+            if (name === 'data-title') this.dataset.title = value;
+            else this[name] = value;
+        },
+        querySelector: selector => selector === 'img' ? image : null,
+        click() { return this.dispatchEvent(new Event('click', { cancelable: true })); }
+    });
+}
+
+test('translations leave the open gallery intact and late images cannot resize a reopened gallery', async () => {
+    const screenshots = [screenshotLink('hud'), screenshotLink('general')];
+    const sessions = [];
+    await loadReference({
+        screenshots,
         navigate(window, _, document) {
-            window.GLightbox = () => ({
-                on: (event, handler) => events.addEventListener(event, handler),
-                reload: () => calls.push('reload'),
-                destroy: () => calls.push('destroy')
+            window.GLightbox = ({ elements }) => ({
+                on(event, handler) { if (event === 'close') this.close = handler; },
+                openAt(index) {
+                    this.slide = elements[index];
+                    this.captionWidth = 900;
+                    // GLightbox's delayed resize writes to the instance's current caption.
+                    sessions.push({ viewer: this, finishDetachedImage: () => { this.captionWidth = 0; } });
+                }
             });
-            vm.runInNewContext(setup, { window, document });
-            events.dispatchEvent(new Event('open'));
+            setupGallery(window, document);
+            assert.equal(screenshots[0].click(), false);
         }
     });
-    // The real locale response has now arrived. A second appearance update can
-    // happen before the user finishes navigating the enlarged screenshots.
-    assert.deepEqual(calls, []);
-    document.dispatchEvent(new Event('screenshots-theme-updated'));
-    assert.deepEqual(calls, []);
-    events.dispatchEvent(new Event('close'));
-    assert.deepEqual(calls, ['reload']);
-    events.dispatchEvent(new Event('open'));
-    events.dispatchEvent(new Event('close'));
-    assert.deepEqual(calls, ['reload']);
-    document.dispatchEvent(new Event('screenshots-theme-updated'));
-    assert.deepEqual(calls, ['reload', 'reload']);
+    const first = sessions[0];
+    assert.equal(screenshots[0].dataset.title, locales.ru['screenshots.hud.light']);
+    assert.equal(first.viewer.slide.title, locales.en['screenshots.hud.light']);
+    screenshots[1].click();
+    assert.equal(sessions.length, 1, 'only one viewer can be open');
+    first.viewer.close();
+    screenshots[1].click();
+    const second = sessions[1];
+    assert.equal(second.viewer.slide.href, 'general-light.webp');
+    assert.equal(second.viewer.slide.title, locales.ru['screenshots.general.light']);
+    first.finishDetachedImage();
+    assert.equal(second.viewer.captionWidth, 900);
+    second.viewer.close();
+    screenshots[0].click();
+    second.finishDetachedImage();
+    assert.equal(sessions[2].viewer.captionWidth, 900, 'isolate even without a translation between opens');
+});
+
+test('screenshot links still work when the gallery library is unavailable', async () => {
+    const link = screenshotLink('hud');
+    await loadReference({
+        screenshots: [link],
+        navigate(window, _, document) { setupGallery(window, document); }
+    });
+    assert.equal(link.click(), true);
+    assert.equal(link.href, 'hud-light.webp');
 });
 
 function changeFragment(window, hash) {
