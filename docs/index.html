@@ -770,10 +770,11 @@
                     galleryOpen = true;
                     lightbox.on('close', () => { galleryOpen = false; });
                     lightbox.on('slide_after_load', ({ slideNode, slideIndex }) => {
-                        // GLightbox 3.3.1 marks a late slide current even after Next/Previous.
-                        // Keep the user's selection and size the caption when its image arrives.
+                        // GLightbox 3.3.1 marks a slide loaded before the image arrives
+                        // and may start animating it in after the user has moved on.
+                        slideNode.classList.add('screenshot-ready');
                         if (slideIndex !== lightbox.getActiveSlideIndex()) {
-                            slideNode.classList.remove('current');
+                            slideNode.classList.remove('current', 'prev');
                         } else {
                             lightbox.resize();
                         }
@@ -786,6 +787,18 @@
 
     <!-- Custom GLightbox theme styles -->
     <style>
+        /* A late entrance animation can still raise opacity on an inactive slide.
+           Allow the selected image and normal outgoing transition only. */
+        .glightbox-clean .gslide:not(.screenshot-ready),
+        .glightbox-clean .gslide:not(.current):not(.prev) {
+            visibility: hidden;
+        }
+
+        /* An unrelated load can hide the library's spinner via an inline style. */
+        .glightbox-clean:not(.glightbox-closing):not(:has(.gslide.current.screenshot-ready)) .gloader {
+            display: block !important;
+        }
+
         /* Theme-aware GLightbox styles */
         .glightbox-clean .gslide-description {
             background: var(--surface);

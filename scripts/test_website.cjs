@@ -447,18 +447,22 @@ test('navigating past a slow screenshot keeps only the selected slide visible', 
     selected = 1;
     // GLightbox applies 'current' before emitting slide_after_load, even when
     // the user has already moved on. Complete the requests in reverse order.
-    const visible = new Set();
+    const slides = links.map(() => {
+        const classList = new Set();
+        classList.remove = (...names) => names.forEach(name => classList.delete(name));
+        return { classList };
+    });
     function finish(slideIndex) {
-        visible.add(slideIndex);
-        const slideNode = {
-            classList: { remove(name) { if (name === 'current') visible.delete(slideIndex); } }
-        };
+        const slideNode = slides[slideIndex];
+        slideNode.classList.add('current');
         handlers.slide_after_load({ slideNode, slideIndex });
     }
+    slides[0].classList.add('prev');
     finish(1);
     assert.equal(resized, 1);
     finish(0);
-    assert.deepEqual([...visible], [1]);
+    assert.deepEqual([...slides[0].classList], ['screenshot-ready']);
+    assert.deepEqual([...slides[1].classList], ['current', 'screenshot-ready']);
 });
 
 test('screenshot links still work when the gallery library is unavailable', async () => {
