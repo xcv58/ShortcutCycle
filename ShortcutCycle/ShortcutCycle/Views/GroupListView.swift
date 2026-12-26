@@ -121,106 +121,40 @@ struct GroupRowView: View {
     let isSelected: Bool
     @EnvironmentObject var store: GroupStore
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var showDeleteConfirmation = false
-    @State private var isHovering = false
     @AppStorage("selectedLanguage") private var selectedLanguage = "system"
-    
+
     var body: some View {
         HStack(spacing: 6) {
-            // Enable/Disable toggle
-            Toggle("", isOn: Binding(
-                get: { group.isEnabled },
-                set: { _ in
-                    store.toggleGroupEnabled(group)
-                }
-            ))
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-            .labelsHidden()
-            .overlay {
-                if isSelected {
-                    Capsule()
-                        .strokeBorder(.primary.opacity(0.65), lineWidth: 1)
-                        .allowsHitTesting(false)
-                }
-            }
-            .accessibilityLabel(group.name)
-            .accessibilityHint(
-                group.isEnabled
-                    ? "Disable group".localized(language: selectedLanguage)
-                    : "Enable group".localized(language: selectedLanguage)
-            )
-            .help(group.isEnabled ? "Disable group".localized(language: selectedLanguage) : "Enable group".localized(language: selectedLanguage))
-            
-            // Group icon
             Image(systemName: "folder.fill")
-                .foregroundStyle(
-                    isSelected ? AnyShapeStyle(.primary)
-                        : group.isEnabled ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary)
-                )
-            
-            VStack(alignment: .leading, spacing: 2) {
-                Text(group.name)
-                    .fontWeight(.medium)
-                    .foregroundColor(group.isEnabled ? .primary : .secondary)
+                .foregroundStyle(isSelected ? Color.primary : group.isEnabled ? Color.accentColor : Color.secondary)
+                .frame(width: 18)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: group.name)
+                    .font(.system(size: 13, weight: .medium))
                     .lineLimit(1)
-                    .truncationMode(.tail)
-                
-                if let shortcutString = group.shortcutDisplayString {
-                    Text(shortcutString)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(SettingsChromePalette.chipFill(for: colorScheme))
-                        .cornerRadius(4)
-                        .lineLimit(1)
-                } else {
-                    Text("No shortcut".localized(language: selectedLanguage))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                }
+                    .truncationMode(.middle)
+                    .help(group.name)
+
+                GroupSidebarDetails(
+                    shortcut: KeyboardShortcuts.getShortcut(for: group.shortcutName),
+                    appCount: group.apps.count,
+                    language: selectedLanguage
+                )
+                .foregroundStyle(.primary.opacity(detailOpacity))
             }
-            .layoutPriority(1) // Prioritize text visibility
-            
-            Spacer(minLength: 0)
-            
-            // App count badge
-            Text("\(group.apps.count)")
-                .font(colorScheme == .dark ? .caption.weight(.semibold) : .caption)
-                .foregroundStyle(colorScheme == .dark ? AnyShapeStyle(.secondary) : AnyShapeStyle(.white))
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(SettingsChromePalette.badgeFill(for: colorScheme)))
-                .layoutPriority(1)
-            
-            // Delete button (Visible only on hover)
-            if isHovering {
-                Button(action: { showDeleteConfirmation = true }) {
-                    Image(systemName: "trash")
-                        .foregroundColor(.red.opacity(0.7))
-                }
-                .buttonStyle(.plain)
-                .help("Delete group".localized(language: selectedLanguage))
-                .transition(.opacity)
-            }
+            .opacity(group.isEnabled || isSelected || contrast == .increased ? 1 : 0.75)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            groupSwitch
         }
-        .padding(.vertical, 4)
-        .opacity(group.isEnabled ? 1.0 : 0.6)
+        .padding(.vertical, 3)
         .contentShape(Rectangle())
-        .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.2)) {
-                isHovering = hovering
-            }
-        }
         .accessibilityActions {
             Button(deleteActionLabel) {
-                showDeleteConfirmation = true
-            }
-        }
-        .contextMenu {
-            Button(deleteActionLabel, systemImage: "trash", role: .destructive) {
                 showDeleteConfirmation = true
             }
         }
@@ -234,8 +168,110 @@ struct GroupRowView: View {
         }
     }
 
+    private var detailOpacity: Double {
+        if contrast == .increased || !group.isEnabled { return 1 }
+        return isSelected || colorScheme == .dark ? 0.9 : 0.74
+    }
+
+    private var groupSwitch: some View {
+        Toggle("", isOn: Binding(
+            get: { group.isEnabled },
+            set: { _ in
+                store.toggleGroupEnabled(group)
+            }
+        ))
+        .toggleStyle(.switch)
+        .controlSize(.mini)
+        .labelsHidden()
+        .overlay {
+            if isSelected {
+                Capsule()
+                    .strokeBorder(.primary.opacity(0.65), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+        }
+        .accessibilityLabel(group.name)
+        .accessibilityHint(
+            group.isEnabled
+                ? "Disable group".localized(language: selectedLanguage)
+                : "Enable group".localized(language: selectedLanguage)
+        )
+        .help(group.isEnabled ? "Disable group".localized(language: selectedLanguage) : "Enable group".localized(language: selectedLanguage))
+    }
+
     private var deleteActionLabel: String {
         "\("Delete group".localized(language: selectedLanguage)): \(group.name)"
+    }
+}
+
+struct GroupSidebarDetails: View {
+    let shortcut: KeyboardShortcuts.Shortcut?
+    let appCount: Int
+    let language: String
+
+    private let fontSize: CGFloat = 11
+    private let spacing: CGFloat = 5
+    private let keyPadding: CGFloat = 4
+
+    private var noShortcut: String {
+        "No shortcut".localized(language: language)
+    }
+
+    private var countLabel: String {
+        let unit = (appCount == 1 ? "app" : "apps").localized(language: language)
+        return "\(appCount) \(unit)"
+    }
+
+    var fullDescription: String {
+        let keys = shortcut.map(ShortcutDisplayFormatter.formattedShortcut) ?? noShortcut
+        return "\(keys), \(countLabel)"
+    }
+
+    // ViewThatFits beside an NSSwitch in a sidebar row can re-enter SwiftUI's
+    // accessibility layout during a toggle. Keep a single set of text views.
+    func labels(fitting width: CGFloat) -> (keys: String, count: String) {
+        func measure(_ text: String, weight: NSFont.Weight = .regular) -> CGFloat {
+            let font = NSFont.systemFont(ofSize: fontSize, weight: weight)
+            return ceil((text as NSString).size(withAttributes: [.font: font]).width)
+        }
+
+        let count = countLabel
+        let available = width - 2 * spacing - measure("·") - measure(count)
+        guard let shortcut else {
+            return (noShortcut, measure(noShortcut) <= available ? count : String(appCount))
+        }
+        let full = shortcut.description
+        let keyWidth = available - 2 * keyPadding
+        if measure(full, weight: .medium) <= keyWidth { return (full, count) }
+        let compact = shortcut.compactGroupLabel
+        return (compact, measure(compact, weight: .medium) <= keyWidth ? count : String(appCount))
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let labels = labels(fitting: geometry.size.width)
+            HStack(spacing: spacing) {
+                if shortcut != nil {
+                    Text(verbatim: labels.keys)
+                        .fontWeight(.medium)
+                        .padding(.horizontal, keyPadding)
+                        .padding(.vertical, 1)
+                        .background(.primary.opacity(0.085), in: RoundedRectangle(cornerRadius: 4))
+                } else {
+                    Text(verbatim: labels.keys)
+                }
+                Text("·")
+                Text(verbatim: labels.count)
+                    .fixedSize()
+            }
+            .frame(height: geometry.size.height)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .font(.system(size: fontSize))
+        .frame(height: 16)
+        .accessibilityRepresentation { Text(verbatim: fullDescription) }
+        .help(fullDescription)
     }
 }
 

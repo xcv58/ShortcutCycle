@@ -15,6 +15,29 @@ final class GroupSettingsViewTests: XCTestCase {
         _ = GroupSettingsView()
     }
 
+    func testSidebarShortensSpaceWithoutLosingTheFullAccessibleShortcut() {
+        let key = KeyboardShortcuts.Shortcut(.space, modifiers: [.control, .option, .shift, .command])
+        let details = GroupSidebarDetails(shortcut: key, appCount: 12, language: "en")
+
+        let narrow = details.labels(fitting: 122)
+        XCTAssertEqual(narrow.keys, "⌃⌥⇧⌘␣")
+        XCTAssertEqual(narrow.count, "12 apps")
+        XCTAssertEqual(details.labels(fitting: 200).keys, key.description)
+        XCTAssertEqual(details.fullDescription, "⌃ + ⌥ + ⇧ + ⌘ + Space, 12 apps")
+    }
+
+    func testSidebarKeepsTheCountWhenTheLocalizedLabelDoesNotFit() {
+        let empty = GroupSidebarDetails(shortcut: nil, appCount: 0, language: "en")
+        XCTAssertEqual(empty.fullDescription, "No shortcut, 0 apps")
+        XCTAssertEqual(empty.labels(fitting: 122).keys, "No shortcut")
+        XCTAssertEqual(empty.labels(fitting: 122).count, "0 apps")
+
+        let single = GroupSidebarDetails(shortcut: nil, appCount: 1, language: "en")
+        XCTAssertEqual(single.labels(fitting: 200).count, "1 app")
+        XCTAssertEqual(single.labels(fitting: 85).count, "1")
+        XCTAssertEqual(single.fullDescription, "No shortcut, 1 app")
+    }
+
     func testCustomShortcutRecorderRequiresAFunctionalModifier() {
         XCTAssertFalse(
             ShortcutRecorderInput.isRecordable(

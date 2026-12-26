@@ -328,17 +328,20 @@ private struct MenuBarSwitch: View {
     }
 }
 
-struct MenuBarShortcutBadge: View {
-    let shortcut: KeyboardShortcuts.Shortcut
-
-    var compactLabel: String {
-        shortcut.key == .space ? shortcut.modifiers.ks_symbolicRepresentation + "␣" : shortcut.description
+extension KeyboardShortcuts.Shortcut {
+    @MainActor
+    var compactGroupLabel: String {
+        key == .space ? modifiers.ks_symbolicRepresentation + "␣" : description
     }
+}
+
+private struct MenuBarShortcutBadge: View {
+    let shortcut: KeyboardShortcuts.Shortcut
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             Text(verbatim: shortcut.description)
-            Text(verbatim: compactLabel)
+            Text(verbatim: shortcut.compactGroupLabel)
                 .minimumScaleFactor(0.7)
         }
         .font(.callout.weight(.medium))

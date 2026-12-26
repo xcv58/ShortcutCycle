@@ -83,9 +83,9 @@ final class MenuBarViewTests: XCTestCase {
     func testCompactShortcutKeepsEveryModifierAndOnlyAbbreviatesSpace() {
         let modifiers: NSEvent.ModifierFlags = [.control, .option, .shift, .command]
         let space = KeyboardShortcuts.Shortcut(.space, modifiers: modifiers)
-        XCTAssertEqual(MenuBarShortcutBadge(shortcut: space).compactLabel, "⌃⌥⇧⌘␣")
+        XCTAssertEqual(space.compactGroupLabel, "⌃⌥⇧⌘␣")
         let function = KeyboardShortcuts.Shortcut(.f20, modifiers: modifiers)
-        XCTAssertEqual(MenuBarShortcutBadge(shortcut: function).compactLabel, function.description)
+        XCTAssertEqual(function.compactGroupLabel, function.description)
     }
 
     func testDeleteConfirmationKeepsItsTargetWhenMenuSelectionChanges() async throws {
