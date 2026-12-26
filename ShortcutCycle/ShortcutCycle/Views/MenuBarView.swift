@@ -94,7 +94,7 @@ struct MenuBarView: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 6)
         .frame(width: MenuBarLayout.width)
-        .background(VisualEffectView(material: .popover, blendingMode: .behindWindow))
+        .background(VisualEffectView(material: .menu, blendingMode: .behindWindow))
         .background(WindowAppearanceApplier(colorScheme: effectiveTheme.colorScheme))
         .preferredColorScheme(effectiveTheme.colorScheme)
         .onAppear {
@@ -318,6 +318,28 @@ private struct MenuBarSwitch: View {
     }
 }
 
+struct MenuBarShortcutBadge: View {
+    let shortcut: KeyboardShortcuts.Shortcut
+
+    var compactLabel: String {
+        shortcut.key == .space ? shortcut.modifiers.ks_symbolicRepresentation + "␣" : shortcut.description
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(verbatim: shortcut.description)
+            Text(verbatim: compactLabel)
+                .minimumScaleFactor(0.7)
+        }
+        .font(.callout.weight(.medium))
+        .lineLimit(1)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 5)
+        .padding(.vertical, 2)
+        .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
+    }
+}
+
 private struct MenuBarGroupRow: View {
     let group: AppGroup
     let summary: MenuBarGroupSummary
@@ -357,14 +379,7 @@ private struct MenuBarGroupRow: View {
                         .frame(width: MenuBarLayout.runningWidth)
                     ZStack {
                         if let shortcut {
-                            Text(verbatim: shortcut.description)
-                                .font(.callout.weight(.medium))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
+                            MenuBarShortcutBadge(shortcut: shortcut)
                         }
                     }
                     .frame(width: MenuBarLayout.shortcutWidth)

@@ -8,6 +8,7 @@ import ShortcutCycleCore
 // MARK: - Main View
 
 struct MainView: View {
+    var notificationCenter: NotificationCenter = .default
     @EnvironmentObject var store: GroupStore
     @AppStorage("selectedLanguage") private var selectedLanguage = "system"
     @AppStorage("appTheme") private var appTheme: AppTheme = .system
@@ -53,12 +54,12 @@ struct MainView: View {
                 selectedTab = pendingTab.rawValue
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .deleteGroupRequested)) { _ in
+        .onReceive(notificationCenter.publisher(for: .deleteGroupRequested)) { _ in
             // The menu bar can change the selection while the confirmation is open.
             guard groupPendingDeletion == nil else { return }
             groupPendingDeletion = store.selectedGroup
         }
-        .onReceive(NotificationCenter.default.publisher(for: .settingsTabRequested)) { notification in
+        .onReceive(notificationCenter.publisher(for: .settingsTabRequested)) { notification in
             guard let raw = notification.object as? String,
                   let tab = URLSettingsTab(rawValue: raw) else {
                 return

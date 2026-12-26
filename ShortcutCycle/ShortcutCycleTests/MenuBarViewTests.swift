@@ -1,4 +1,5 @@
 import AppKit
+import KeyboardShortcuts
 import SwiftUI
 import XCTest
 #if canImport(ShortcutCycleCore)
@@ -64,6 +65,14 @@ final class MenuBarViewTests: XCTestCase {
         XCTAssertEqual(MenuBarLayout.listHeight(groupCount: 50), MenuBarLayout.listHeight(groupCount: 10))
     }
 
+    func testCompactShortcutKeepsEveryModifierAndOnlyAbbreviatesSpace() {
+        let modifiers: NSEvent.ModifierFlags = [.control, .option, .shift, .command]
+        let space = KeyboardShortcuts.Shortcut(.space, modifiers: modifiers)
+        XCTAssertEqual(MenuBarShortcutBadge(shortcut: space).compactLabel, "⌃⌥⇧⌘␣")
+        let function = KeyboardShortcuts.Shortcut(.f20, modifiers: modifiers)
+        XCTAssertEqual(MenuBarShortcutBadge(shortcut: function).compactLabel, function.description)
+    }
+
     func testDeleteConfirmationKeepsItsTargetWhenMenuSelectionChanges() async throws {
         let suite = "MenuBarDeletionTests-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -71,7 +80,13 @@ final class MenuBarViewTests: XCTestCase {
         let store = GroupStore(userDefaults: defaults, autoBackupEnabled: false)
         let original = try XCTUnwrap(store.selectedGroup)
         let other = try XCTUnwrap(store.groups.first { $0.id != original.id })
-        let host = NSHostingController(rootView: MainView().environmentObject(store).environmentObject(LocaleObserver()))
+        // A hosted test can have another Settings window listening on the default center.
+        let center = NotificationCenter()
+        let view = MainView(notificationCenter: center)
+            .environmentObject(store)
+            .environmentObject(LocaleObserver())
+            .defaultAppStorage(defaults)
+        let host = NSHostingController(rootView: view)
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 1000, height: 600),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.contentViewController = host
@@ -82,7 +97,7 @@ final class MenuBarViewTests: XCTestCase {
         }
         window.orderBack(nil)
         host.view.layoutSubtreeIfNeeded()
-        NotificationCenter.default.post(name: .deleteGroupRequested, object: nil)
+        center.post(name: .deleteGroupRequested, object: nil)
 
         func deleteButton(in view: NSView) -> NSButton? {
             if let button = view as? NSButton, button.hasDestructiveAction { return button }
@@ -122,6 +137,10 @@ final class MenuBarViewTests: XCTestCase {
         second.isEnabled = false
         second.apps = apps(20)
         store.updateGroup(second)
+        let shortcut = KeyboardShortcuts.Shortcut(.space, modifiers: [.control, .option, .shift, .command])
+        UserDefaults.standard.register(defaults: [
+            "KeyboardShortcuts_" + second.shortcutName.rawValue: String(decoding: try JSONEncoder().encode(shortcut), as: UTF8.self)
+        ])
         var opened: [URLSettingsTab?] = []
         let menu = MenuBarView(selectedLanguage: "en", openSettings: { opened.append($0) })
         let host = NSHostingController(rootView: menu.environmentObject(store))
@@ -154,6 +173,9 @@ final class MenuBarViewTests: XCTestCase {
 
         let edit = try await control("Edit \(second.name)")
         XCTAssertEqual(edit.accessibilityRole?(), NSAccessibility.Role.button)
+        let node = try XCTUnwrap(edit as? NSObject)
+        let value = try XCTUnwrap(node.perform(NSSelectorFromString("accessibilityValue"))?.takeUnretainedValue() as? String)
+        XCTAssertTrue(value.contains(ShortcutDisplayFormatter.formattedShortcut(shortcut)))
         XCTAssertEqual(edit.accessibilityPerformPress?(), true)
         XCTAssertEqual(store.selectedGroupId, second.id)
         XCTAssertEqual(opened, [.groups])
