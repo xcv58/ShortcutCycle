@@ -43,6 +43,9 @@
         }
         button.click();
         await expectLoaderOnly(400); // Slide transition
+        if (selected.querySelector('.gslide-description').style.maxWidth) {
+            throw new Error('Caption sized before the selected screenshot loaded');
+        }
         release(earlier);
         await expectLoaderOnly(650); // Late image's slide or zoom animation
         release(selected);

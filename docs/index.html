@@ -838,11 +838,14 @@
                     galleryOpen = true;
                     handleScreenshotErrors(lightbox, slides);
                     lightbox.on('close', () => { galleryOpen = false; });
-                    // GLightbox 3.3.1 schedules resize(slide) after animating in,
-                    // but writes to the selected caption even for an older preview.
+                    // GLightbox 3.3.1 resizes before preloads finish and again on a
+                    // timer. Never size the active caption from a placeholder or an
+                    // older slide. slide_after_load measures the selected image.
                     const resize = lightbox.resize;
                     lightbox.resize = slide => {
-                        if (!slide || slide === lightbox.getActiveSlide()) resize.call(lightbox, slide);
+                        const active = lightbox.getActiveSlide();
+                        if (slide && slide !== active) return;
+                        if (active?.classList.contains('screenshot-ready')) resize.call(lightbox, active);
                     };
                     lightbox.on('slide_after_load', ({ slideNode, slideIndex }) => {
                         // GLightbox 3.3.1 marks a slide loaded before the image arrives

@@ -450,6 +450,7 @@ test('navigating past a slow screenshot keeps only the selected slide visible', 
     // the user has already moved on. Complete the requests in reverse order.
     const slides = links.map(() => {
         const classList = new Set();
+        classList.contains = name => classList.has(name);
         classList.remove = (...names) => names.forEach(name => classList.delete(name));
         return { classList };
     });
@@ -459,6 +460,9 @@ test('navigating past a slow screenshot keeps only the selected slide visible', 
         handlers.slide_after_load({ slideNode, slideIndex });
     }
     slides[0].classList.add('prev');
+    viewer.resize(slides[1]);
+    viewer.resize();
+    assert.equal(resized, undefined, 'do not constrain the caption to the loading placeholder');
     finish(1);
     assert.equal(resized, slides[1]);
     finish(0);
