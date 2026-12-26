@@ -58,7 +58,7 @@
   "features.profiles.title": "Ayrı tarayıcı profilleri",
   "features.profiles.body": "Chrome, Firefox veya Edge profilleri ayrı örnekler olarak çalıştırdığında ShortcutCycle, iş ve kişisel profillerinizi birbirinden ayırır.",
   "features.launch.title": "Her grubu ihtiyacınıza göre ayarlayın",
-  "features.launch.body": "Grupta yalnızca açık uygulamalar arasında mı geçiş yapılacağını, yoksa gerektiğinde sıradaki uygulamanın da mı açılacağını seçin.",
+  "features.launch.body": "Menü çubuğunda her grupta kaç uygulamanın çalıştığını görebilirsiniz. Grubu düzenlemek için tıklayın ve yalnızca açık uygulamalar arasında geçiş yapmayı veya gerektiğinde uygulamaları açmayı seçin.",
   "features.privacy.title": "Gizlilik ön planda",
   "features.privacy.body": "Kullanım analizi veya izleme yok. Gruplarınız ve kısayollarınız Mac’inizde kalır. İstediğiniz zaman bir kopyasını dışa aktarabilirsiniz.",
   "features.backups.title": "Otomatik yedekler",

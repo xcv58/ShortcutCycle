@@ -53,7 +53,7 @@
   "features.profiles.title": "浏览器配置文件",
   "features.profiles.body": "当 Chrome、Firefox 或 Edge 把不同配置文件作为独立实例运行时，ShortcutCycle 会将工作和个人配置文件分开显示。",
   "features.launch.title": "每个分组都按你的方式",
-  "features.launch.body": "你可以让分组只包含已打开的 App，也可以让它在需要时替你打开下一个 App。",
+  "features.launch.body": "在菜单栏中查看每个分组里有多少个 App 正在运行。点按分组即可编辑，选择只在已打开的 App 之间切换，或在需要时启动其他 App。",
   "features.privacy.title": "隐私优先",
   "features.privacy.body": "没有分析统计，也没有跟踪。分组和快捷键都留在你的 Mac 上，并可随时导出副本。",
   "features.backups.title": "自动备份",
