@@ -331,6 +331,31 @@ final class GroupEditViewTests: XCTestCase {
         XCTAssertEqual(Set(buttonLabels(hostingView)), Set(apps.map(\.name)))
     }
 
+    func testGroupSwitchKeepsSharedGridItemsAndRefreshesRunningApps() throws {
+        let shared = AppItem(bundleIdentifier: "com.test.shared", name: "Shared")
+        let other = AppItem(bundleIdentifier: "com.test.other", name: "Other")
+        let first = AppGroup(name: "First", apps: [shared])
+        let second = AppGroup(name: "Second", apps: [shared, other])
+        store.groups = [first, second]
+        let spy = RunningCandidatesProviderSpy()
+        func editor(_ group: AppGroup) -> AnyView {
+            AnyView(
+                GroupEditView(groupId: group.id, runningAppCandidatesProvider: spy.provider)
+                    .environmentObject(store)
+                    .frame(width: 720, height: 720)
+            )
+        }
+        let host = hostView(editor(first), width: 720, height: 720)
+        let source = try XCTUnwrap(findSubview(ofType: AppReorderDragSource.SourceView.self, in: host))
+        for group in [second, first] {
+            host.rootView = editor(group)
+            XCTAssertTrue(drainMainRunLoop(timeout: 2) { spy.calls.last == group.apps })
+            host.layoutSubtreeIfNeeded()
+            XCTAssertTrue(source.isDescendant(of: host), "Switching groups should keep the shared app mounted.")
+        }
+        XCTAssertEqual(spy.calls, [first.apps, second.apps, first.apps])
+    }
+
     func testRunningAppCandidatesDoNotRefreshForPureReorder() throws {
         let groupId = try XCTUnwrap(store.groups.first?.id)
         let app1 = AppItem(bundleIdentifier: "com.test.alpha", name: "Alpha")

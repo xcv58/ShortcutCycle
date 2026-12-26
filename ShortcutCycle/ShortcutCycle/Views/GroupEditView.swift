@@ -40,11 +40,12 @@ struct GroupEditView: View {
     @AppStorage("selectedLanguage") private var selectedLanguage = "system"
     @State private var dragSession: AppReorderSession?
     @FocusState private var isNameFocused: Bool
-    @State private var areSecondarySectionsMounted = false
-    @State private var quickAddCandidates: [AppItem] = []
-    @State private var isRefreshingQuickAddCandidates = false
-    @State private var secondarySectionsMountTask: Task<Void, Never>?
-    @State private var quickAddRefreshTask: Task<Void, Never>?
+    @State private var quickAddCandidates: [AppItem]?
+
+    private struct Membership: Equatable {
+        let groupId: UUID
+        let bundleIDs: Set<String>
+    }
 
     init(
         groupId: UUID,
@@ -71,10 +72,19 @@ struct GroupEditView: View {
         // Automatic focus should not begin a rename. Explicit clicks and keyboard
         // traversal still use the normal text-field focus behavior.
         .defaultFocus($isNameFocused, false)
-        .onAppear {
-            isNameFocused = false
-            loadGroupData()
+        .task(id: Membership(groupId: groupId, bundleIDs: Set(group?.apps.map(\.bundleIdentifier) ?? []))) {
+            endAppDrag()
+            // Defer the first workspace lookup, but keep both grids mounted when
+            // switching groups. Subsequent lookups just filter the cached catalog.
+            if quickAddCandidates == nil {
+                await Task.yield()
+                await Task.yield()
+            }
+            guard !Task.isCancelled, let group else { return }
+            IconCache.shared.prefetchIcons(for: group.apps)
+            refreshQuickAddCandidates(for: group)
         }
+        .onAppear { isNameFocused = false }
         .onDisappear {
             isNameFocused = false
             endAppDrag()
@@ -82,29 +92,12 @@ struct GroupEditView: View {
         .onChange(of: groupId) { _, _ in
             // End the previous group's editing session before loading a new name.
             isNameFocused = false
-            loadGroupData()
-        }
-        .onChange(of: (group?.apps.map(\.bundleIdentifier).sorted()) ?? []) { _, _ in
-            endAppDrag()
-            if areSecondarySectionsMounted {
-                scheduleQuickAddCandidatesRefresh()
-            }
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in
-            RunningAppQuickAddCatalog.shared.refresh()
-            if areSecondarySectionsMounted {
-                scheduleQuickAddCandidatesRefresh()
-            }
+            runningAppsDidChange()
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
-            RunningAppQuickAddCatalog.shared.refresh()
-            if areSecondarySectionsMounted {
-                scheduleQuickAddCandidatesRefresh()
-            }
-        }
-        .onDisappear {
-            secondarySectionsMountTask?.cancel()
-            quickAddRefreshTask?.cancel()
+            runningAppsDidChange()
         }
     }
 
@@ -120,8 +113,8 @@ struct GroupEditView: View {
 
                 SettingsSectionDivider()
 
-                if areSecondarySectionsMounted {
-                    appsSection(for: group)
+                if let quickAddCandidates {
+                    appsSection(for: group, quickAddCandidates: quickAddCandidates)
                 } else {
                     secondarySectionsPlaceholder
                 }
@@ -159,7 +152,7 @@ struct GroupEditView: View {
         }
     }
 
-    private func appsSection(for group: AppGroup) -> some View {
+    private func appsSection(for group: AppGroup, quickAddCandidates: [AppItem]) -> some View {
         let displayedApps = dragSession?.previewApps ?? group.apps
 
         return VStack(alignment: .leading, spacing: 12) {
@@ -217,11 +210,7 @@ struct GroupEditView: View {
                 .animation(reduceMotion ? nil : .default, value: dragSession?.previewApps.map(\.id) ?? [])
             }
 
-            addAppsPanel(
-                for: group,
-                quickAddCandidates: quickAddCandidates,
-                isRefreshingQuickAddCandidates: isRefreshingQuickAddCandidates
-            )
+            addAppsPanel(for: group, quickAddCandidates: quickAddCandidates)
         }
         .task(id: groupId) {
             GroupSwitchPerformanceTracker.shared.markAppsSectionVisible(for: groupId)
@@ -266,11 +255,7 @@ struct GroupEditView: View {
         .accessibilityHidden(true)
     }
 
-    private func addAppsPanel(
-        for group: AppGroup,
-        quickAddCandidates: [AppItem],
-        isRefreshingQuickAddCandidates: Bool
-    ) -> some View {
+    private func addAppsPanel(for group: AppGroup, quickAddCandidates: [AppItem]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Add Apps".localized(language: selectedLanguage))
                 .font(.caption.weight(.semibold))
@@ -300,11 +285,6 @@ struct GroupEditView: View {
                         runningAppsOptionCard(quickAddCandidates)
                         browseAppsOptionCard(for: group)
                     }
-                }
-            } else if isRefreshingQuickAddCandidates {
-                VStack(alignment: .leading, spacing: 12) {
-                    runningAppsLoadingCard()
-                    browseAppsOptionCard(for: group)
                 }
             } else {
                 browseAppsOptionCard(for: group)
@@ -342,19 +322,6 @@ struct GroupEditView: View {
         }
     }
 
-    private func runningAppsLoadingCard() -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Running Apps".localized(language: selectedLanguage))
-                .font(.caption.weight(.medium))
-                .foregroundColor(.secondary)
-
-            ProgressView()
-                .controlSize(.small)
-                .padding(.vertical, 6)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     private func browseAppsOptionCard(for group: AppGroup) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Browse or drag from Finder".localized(language: selectedLanguage))
@@ -371,59 +338,20 @@ struct GroupEditView: View {
         dragSession = nil
     }
 
-    private func loadGroupData() {
-        scheduleSecondarySectionsMount()
-
-        if let group = group {
-            IconCache.shared.prefetchIcons(for: group.apps)
-        }
-        endAppDrag()
-        quickAddRefreshTask?.cancel()
-        quickAddCandidates = []
-        isRefreshingQuickAddCandidates = false
+    private func runningAppsDidChange() {
+        RunningAppQuickAddCatalog.shared.refresh()
+        guard quickAddCandidates != nil, let group else { return }
+        refreshQuickAddCandidates(for: group)
     }
 
-    private func scheduleSecondarySectionsMount() {
-        secondarySectionsMountTask?.cancel()
-        areSecondarySectionsMounted = false
-
-        guard group != nil else { return }
-
-        secondarySectionsMountTask = Task { @MainActor in
-            await Task.yield()
-            await Task.yield()
-            guard !Task.isCancelled else { return }
-            areSecondarySectionsMounted = true
-            scheduleQuickAddCandidatesRefresh()
-        }
-    }
-
-    private func scheduleQuickAddCandidatesRefresh() {
-        quickAddRefreshTask?.cancel()
-
-        guard let group else {
-            quickAddCandidates = []
-            isRefreshingQuickAddCandidates = false
-            return
-        }
-
-        let groupApps = group.apps
-        quickAddCandidates = []
-        isRefreshingQuickAddCandidates = true
+    private func refreshQuickAddCandidates(for group: AppGroup) {
         GroupSwitchPerformanceTracker.shared.markQuickAddRefreshStarted(for: groupId)
-
-        quickAddRefreshTask = Task { @MainActor in
-            await Task.yield()
-            guard !Task.isCancelled else { return }
-
-            let candidates = runningAppCandidatesProvider(groupApps)
-            guard !Task.isCancelled else { return }
-
+        let candidates = runningAppCandidatesProvider(group.apps)
+        if quickAddCandidates != candidates {
             quickAddCandidates = candidates
-            isRefreshingQuickAddCandidates = false
             IconCache.shared.prefetchIcons(for: candidates)
-            GroupSwitchPerformanceTracker.shared.markQuickAddReady(for: groupId, candidateCount: candidates.count)
         }
+        GroupSwitchPerformanceTracker.shared.markQuickAddReady(for: groupId, candidateCount: candidates.count)
     }
 
     private static func defaultRunningAppCandidates(for groupApps: [AppItem]) -> [AppItem] {
