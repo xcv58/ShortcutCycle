@@ -1,11 +1,25 @@
 #if DEBUG
+import AppKit
 import Foundation
 import SwiftUI
 
 // MARK: - Screenshot Mode
 
 enum ScreenshotMode {
-    static let isActive = ProcessInfo.processInfo.arguments.contains("--screenshot-scene")
+    // Use the native rendering from scripts/capture_app_icon.swift. The raw
+    // asset catalog PNG has opaque corners that show up in dark mode.
+    @MainActor static let applicationIcon: NSImage? = {
+        #if SWIFT_PACKAGE
+        let bundle = Bundle.module
+        #else
+        let bundle = Bundle.main
+        #endif
+        guard let url = bundle.url(forResource: "ScreenshotAppIcon", withExtension: "png") else { return nil }
+        return NSImage(contentsOf: url)
+    }()
+
+    // Match the launch path that installs the screenshot store and hides the real menu.
+    static let isActive = ScreenshotArguments.current != nil
     static var renderStyle: ScreenshotRenderStyle = .synthetic
 
     static var usesSyntheticControls: Bool {
@@ -125,7 +139,7 @@ struct ScreenshotArguments {
 
     static let current = parse(CommandLine.arguments)
 
-    private static func parse(_ arguments: [String]) -> ScreenshotArguments? {
+    static func parse(_ arguments: [String]) -> ScreenshotArguments? {
         func value(for flag: String) -> String? {
             guard let index = arguments.firstIndex(of: flag),
                   arguments.indices.contains(index + 1) else {
@@ -136,7 +150,9 @@ struct ScreenshotArguments {
 
         guard let rawScene = value(for: "--screenshot-scene"),
               let scene = ScreenshotScene(rawValue: rawScene),
-              let rawOutput = value(for: "--screenshot-output") else {
+              let rawOutput = value(for: "--screenshot-output"),
+              !rawOutput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !rawOutput.hasPrefix("--") else {
             return nil
         }
 

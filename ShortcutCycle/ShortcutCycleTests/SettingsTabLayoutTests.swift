@@ -8,6 +8,41 @@ import ShortcutCycleCore
 
 @MainActor
 final class SettingsTabLayoutTests: XCTestCase {
+    func testSidebarSwitchStaysAtTheTrailingEdgeAndDoesNotSelectItsGroup() async throws {
+        let suite = "SidebarSwitchTests-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = GroupStore(userDefaults: defaults, autoBackupEnabled: false)
+        let selected = try XCTUnwrap(store.selectedGroupId)
+        let other = try XCTUnwrap(store.groups.first { $0.id != selected })
+        let row = GroupRowView(group: other, isSelected: false)
+            .environmentObject(store)
+            .defaultAppStorage(defaults)
+        let host = NSHostingController(rootView: row)
+        let window = NSWindow(contentViewController: host)
+        defer { window.contentViewController = nil }
+
+        func findSwitch(in view: NSView) -> NSSwitch? {
+            if let control = view as? NSSwitch { return control }
+            return view.subviews.compactMap { findSwitch(in: $0) }.first
+        }
+
+        for width: CGFloat in [188, 268] {
+            window.setContentSize(NSSize(width: width, height: 48))
+            host.view.layoutSubtreeIfNeeded()
+            await settle()
+            let control = try XCTUnwrap(findSwitch(in: host.view))
+            let frame = control.convert(control.bounds, to: host.view)
+            XCTAssertEqual(frame.maxX, host.view.bounds.maxX, accuracy: 5)
+        }
+
+        let control = try XCTUnwrap(findSwitch(in: host.view))
+        control.performClick(nil)
+        await settle()
+        XCTAssertEqual(store.groups.first { $0.id == other.id }?.isEnabled, !other.isEnabled)
+        XCTAssertEqual(store.selectedGroupId, selected)
+    }
+
     func testChangingGroupsEndsNameEditingButAllowsDeliberateRefocus() async throws {
         let suite = "SettingsTabFocusTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

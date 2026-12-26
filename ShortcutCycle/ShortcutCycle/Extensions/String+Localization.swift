@@ -54,7 +54,7 @@ private final class LocalizationResolver: NSObject {
         return localizedValue
     }
 
-    private func resolvedLanguageCode(for language: String) -> String {
+    func resolvedLanguageCode(for language: String) -> String {
         guard language == "system" else { return language }
 
         lock.lock()
@@ -130,6 +130,12 @@ private final class LocalizationResolver: NSObject {
 }
 
 extension String {
+    static func localizedAppCount(_ count: Int, language: String) -> String {
+        // The user can choose an app language different from the Mac's formatting locale.
+        let code = LocalizationResolver.shared.resolvedLanguageCode(for: language)
+        return String(format: "%ld apps".localized(language: code), locale: Locale(identifier: code), count)
+    }
+
     func localized(language: String) -> String {
         LocalizationResolver.shared.localizedString(for: self, language: language)
     }

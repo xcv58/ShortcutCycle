@@ -26,8 +26,7 @@
 "Click to add currently open apps to this group." = "クリックして現在開いているアプリをこのグループに追加します。";
 "No apps in this group yet." = "このグループにはまだアプリがありません。";
 "Running Apps" = "実行中のアプリ";
-"app" = "アプリ";
-"apps" = "アプリ";
+"%ld apps" = "%ld アプリ";
 "No apps added yet. Drag apps here or click the drop zone below." = "アプリはまだ追加されていません。ここにアプリをドラッグするか、下のドロップゾーンをクリックしてください。";
 "Select a group to edit" = "編集するグループを選択";
 "Drop or click to add apps" = "ドラッグまたはクリックしてアプリを追加";
@@ -40,7 +39,9 @@
 "No shortcut" = "ショートカットなし";
 "Delete group" = "グループを削除";
 "This action cannot be undone." = "この操作は取り消せません。";
-"Contains a running app" = "実行中のアプリを含む";
+"Running" = "実行中";
+"%ld of %ld running" = "%2$ld個中%1$ld個を実行中";
+"Edit %@" = "%@を編集";
 "Move %@ earlier" = "%@を前へ移動";
 "Move %@ later" = "%@を後ろへ移動";
 "Remove %@ from group" = "%@をグループから削除";

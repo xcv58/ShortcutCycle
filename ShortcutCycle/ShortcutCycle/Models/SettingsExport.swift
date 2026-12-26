@@ -254,10 +254,7 @@ public struct SettingsExport: Codable {
         KeyboardShortcuts.setShortcut(settingsShortcut, for: .toggleSettings)
 
         for assignment in assignments {
-            KeyboardShortcuts.setShortcut(
-                assignment.shortcut,
-                for: assignment.group.shortcutName
-            )
+            assignment.group.storeShortcut(assignment.shortcut)
         }
 
         return nil

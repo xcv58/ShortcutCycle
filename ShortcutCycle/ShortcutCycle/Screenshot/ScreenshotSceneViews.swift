@@ -153,8 +153,9 @@ struct ScreenshotGroupSceneView: View {
     var body: some View {
         ScreenshotSettingsWindowChrome(selectedLanguage: selectedLanguage, selectedTab: .groups) {
             HStack(spacing: 0) {
-                ScreenshotGroupSidebar(selectedGroupID: selectedGroupID)
+                GroupListView(selection: .constant(selectedGroupID))
                     .frame(width: 220)
+                    .allowsHitTesting(false)
 
                 Divider()
 
@@ -271,38 +272,44 @@ struct ScreenshotBackdrop: View {
     }
 }
 
-struct ScreenshotMenuPopoverSceneView: View {
-    @EnvironmentObject private var store: GroupStore
-
+/// Both capture paths use the same group selection and running-app fixtures.
+struct ScreenshotMenuPanel: View {
     let arguments: ScreenshotArguments
 
     private var selectedGroupID: UUID? {
-        switch arguments.menuVariant {
-        case .default:
-            return nil
-        case .selected:
-            return arguments.groupKey.flatMap(ScreenshotFixtureLibrary.groupID(for:))
-                ?? ScreenshotFixtureLibrary.groupID(for: .utilities)
-        }
+        guard arguments.menuVariant == .selected else { return nil }
+        return arguments.groupKey.flatMap(ScreenshotFixtureLibrary.groupID(for:))
+            ?? ScreenshotFixtureLibrary.groupID(for: .utilities)
     }
 
     var body: some View {
+        MenuBarView(
+            selectedLanguage: arguments.language,
+            screenshotHighlightedGroupID: selectedGroupID,
+            screenshotRunningBundleIDs: ScreenshotFixtureLibrary.menuRunningBundleIDs(),
+            screenshotLaunchAtLogin: true,
+            screenshotThemeOverride: arguments.theme
+        )
+        .allowsHitTesting(false)
+        .environment(\.controlActiveState, .key)
+    }
+}
+
+struct ScreenshotMenuPopoverSceneView: View {
+    let arguments: ScreenshotArguments
+
+    var body: some View {
+        let panel = RoundedRectangle(cornerRadius: 16, style: .continuous)
         ZStack {
-            Color(nsColor: arguments.theme == .dark ? .windowBackgroundColor : .underPageBackgroundColor)
+            Color(nsColor: .underPageBackgroundColor)
                 .ignoresSafeArea()
 
-            VStack {
-                Spacer(minLength: 90)
-                MenuBarView(
-                    selectedLanguage: arguments.language,
-                    screenshotHighlightedGroupID: selectedGroupID,
-                    screenshotLaunchAtLogin: true,
-                    screenshotThemeOverride: arguments.theme
-                )
+            ScreenshotMenuPanel(arguments: arguments)
                 .fixedSize()
-                .environmentObject(store)
-                Spacer()
-            }
+                .background(Color(nsColor: .windowBackgroundColor))
+                .clipShape(panel)
+                .overlay(panel.strokeBorder(.primary.opacity(0.14)))
+                .shadow(color: .black.opacity(0.24), radius: 18, y: 8)
         }
         .preferredColorScheme(arguments.theme.colorScheme)
     }

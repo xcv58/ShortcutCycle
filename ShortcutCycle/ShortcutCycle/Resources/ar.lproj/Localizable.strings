@@ -26,8 +26,7 @@
 "Click to add currently open apps to this group." = "انقر لإضافة التطبيقات المفتوحة حالياً إلى هذه المجموعة.";
 "No apps in this group yet." = "لا توجد تطبيقات في هذه المجموعة بعد.";
 "Running Apps" = "التطبيقات قيد التشغيل";
-"app" = "تطبيق";
-"apps" = "تطبيقات";
+"%ld apps" = "%ld تطبيق";
 "No apps added yet. Drag apps here or click the drop zone below." = "لم يتم إضافة تطبيقات بعد. اسحب التطبيقات هنا أو انقر فوق المنطقة أدناه.";
 "Select a group to edit" = "اختر مجموعة للتعديل";
 "Drop or click to add apps" = "اسحب أو انقر لإضافة تطبيقات";
@@ -40,7 +39,9 @@
 "No shortcut" = "لا يوجد اختصار";
 "Delete group" = "حذف المجموعة";
 "This action cannot be undone." = "لا يمكن التراجع عن هذا الإجراء.";
-"Contains a running app" = "تحتوي على تطبيق قيد التشغيل";
+"Running" = "قيد التشغيل";
+"%ld of %ld running" = "يعمل %ld من أصل %ld";
+"Edit %@" = "تحرير %@";
 "Move %@ earlier" = "نقل %@ إلى الأمام";
 "Move %@ later" = "نقل %@ إلى الخلف";
 "Remove %@ from group" = "إزالة %@ من المجموعة";

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>%ld apps</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>ld</string>
+            <key>zero</key>
+            <string>%ld تطبيق</string>
+            <key>one</key>
+            <string>تطبيق واحد</string>
+            <key>two</key>
+            <string>تطبيقان</string>
+            <key>few</key>
+            <string>%ld تطبيقات</string>
+            <key>many</key>
+            <string>%ld تطبيقًا</string>
+            <key>other</key>
+            <string>%ld تطبيق</string>
+        </dict>
+    </dict>
+</dict>
+</plist>

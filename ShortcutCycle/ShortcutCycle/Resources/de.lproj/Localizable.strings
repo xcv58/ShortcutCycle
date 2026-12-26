@@ -26,8 +26,7 @@
 "Click to add currently open apps to this group." = "Klicken Sie, um aktuell geöffnete Apps zu dieser Gruppe hinzuzufügen.";
 "No apps in this group yet." = "Noch keine Apps in dieser Gruppe.";
 "Running Apps" = "Laufende Apps";
-"app" = "App";
-"apps" = "Apps";
+"%ld apps" = "%ld Apps";
 "No apps added yet. Drag apps here or click the drop zone below." = "Noch keine Apps hinzugefügt. Ziehen Sie Apps hierher oder klicken Sie auf den Ablagebereich unten.";
 "Select a group to edit" = "Wählen Sie eine Gruppe zum Bearbeiten";
 "Drop or click to add apps" = "Apps ablegen oder klicken";
@@ -40,7 +39,9 @@
 "No shortcut" = "Kein Tastenkürzel";
 "Delete group" = "Gruppe löschen";
 "This action cannot be undone." = "Diese Aktion kann nicht rückgängig gemacht werden.";
-"Contains a running app" = "Enthält eine laufende App";
+"Running" = "Aktiv";
+"%ld of %ld running" = "%ld von %ld aktiv";
+"Edit %@" = "%@ bearbeiten";
 "Move %@ earlier" = "%@ nach vorne verschieben";
 "Move %@ later" = "%@ nach hinten verschieben";
 "Remove %@ from group" = "%@ aus der Gruppe entfernen";

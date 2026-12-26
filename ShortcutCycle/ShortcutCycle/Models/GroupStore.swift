@@ -185,6 +185,23 @@ public class GroupStore: ObservableObject {
     
     // MARK: - Shortcut Management
 
+    /// Apply a validated editor change. KeyboardShortcuts stores the binding outside `groups`.
+    public func setGroupShortcut(_ shortcut: KeyboardShortcuts.Shortcut?, for groupId: UUID) -> Bool {
+        guard !needsGroupRecovery, let group = groups.first(where: { $0.id == groupId }) else { return false }
+        let previous = KeyboardShortcuts.getShortcut(for: group.shortcutName)
+        guard previous != shortcut else { return false }
+
+        if let previous {
+            rememberShortcut(previous, for: groupId)
+        } else {
+            // A first assignment has no history change to notify the sidebar.
+            objectWillChange.send()
+        }
+        group.storeShortcut(shortcut)
+        configurationDidChange()
+        return true
+    }
+
     public func rememberShortcut(_ shortcut: KeyboardShortcuts.Shortcut, for groupId: UUID) {
         guard let index = groups.firstIndex(where: { $0.id == groupId }) else { return }
 
@@ -538,6 +555,10 @@ public class GroupStore: ObservableObject {
     public func toggleGroupEnabled(_ group: AppGroup) {
         if let index = groups.firstIndex(where: { $0.id == group.id }) {
             groups[index].isEnabled.toggle()
+            // Release the key immediately, before the asynchronous registration refresh.
+            if !groups[index].isEnabled {
+                KeyboardShortcuts.disable(group.shortcutName)
+            }
             saveGroups()
             NotificationCenter.default.post(name: .shortcutsNeedUpdate, object: nil)
         }

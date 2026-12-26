@@ -17,6 +17,10 @@ enum ScreenshotWindowLifecycle {
 
     static func present(arguments: ScreenshotArguments) {
         guard let store else { return }
+        if arguments.scene == .menuPopover, AppDistributionMonitor.shared.presentation.icon == nil {
+            fputs("Screenshot capture failed: missing production menu icon.\n", stderr)
+            exit(1)
+        }
 
         if arguments.prefersLiveWindowCapture {
             switch arguments.scene {
@@ -120,29 +124,12 @@ enum ScreenshotWindowLifecycle {
     }
 
     private static func presentLiveMenuPopoverWindow(arguments: ScreenshotArguments, store: GroupStore) -> NSWindow {
-        let selectedGroupID: UUID? = {
-            switch arguments.menuVariant {
-            case .default:
-                return nil
-            case .selected:
-                return arguments.groupKey.flatMap(ScreenshotFixtureLibrary.groupID(for:))
-                    ?? ScreenshotFixtureLibrary.groupID(for: .utilities)
-            }
-        }()
-
-        let rootView = MenuBarView(
-            selectedLanguage: arguments.language,
-            screenshotHighlightedGroupID: selectedGroupID,
-            screenshotRunningBundleIDs: ScreenshotFixtureLibrary.menuRunningBundleIDs(),
-            screenshotLaunchAtLogin: true,
-            screenshotThemeOverride: arguments.theme
-        )
-        .environment(\.controlActiveState, .key)
-        .environmentObject(store)
+        let rootView = ScreenshotMenuPanel(arguments: arguments)
+            .environmentObject(store)
 
         let hostingController = NSHostingController(rootView: rootView)
         let window = ScreenshotPopoverCaptureWindow(
-            contentRect: NSRect(origin: .zero, size: NSSize(width: 280, height: 400)),
+            contentRect: NSRect(origin: .zero, size: NSSize(width: MenuBarLayout.width, height: 400)),
             styleMask: [.borderless],
             backing: .buffered,
             defer: false
@@ -150,8 +137,9 @@ enum ScreenshotWindowLifecycle {
         window.contentViewController = hostingController
         window.isReleasedWhenClosed = false
         window.isMovable = false
-        window.backgroundColor = .clear
-        window.isOpaque = false
+        // The standalone capture has no MenuBarExtra to draw its themed background.
+        window.backgroundColor = .windowBackgroundColor
+        window.isOpaque = true
         window.hasShadow = false
         window.ignoresMouseEvents = true
         window.sharingType = .readOnly
