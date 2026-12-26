@@ -1,6 +1,6 @@
 # App Store Metadata & Marketing Kit
 
-The English (U.S.) [macOS 1.14.1 draft](https://appstoreconnect.apple.com/apps/6758281578/distribution/macos/version/inflight) has the updated release notes, Groups and Menu Bar screenshots, and slower preview. Screenshots 1, 3, 4 and 6 retain their original assets and positions. Select a 1.14.1 build containing [PR #94](https://github.com/xcv58/ShortcutCycle/pull/94) before submitting for review.
+The English (U.S.) [macOS 1.14.1 draft](https://appstoreconnect.apple.com/apps/6758281578/distribution/macos/version/inflight) uses build **160** from [eb6ad67](https://github.com/xcv58/ShortcutCycle/commit/eb6ad672bf3b7ccbcd40dab2e81486e3acc5cfe3). It includes the [menu bar and Settings changes](https://github.com/xcv58/ShortcutCycle/pull/94). The draft has the updated release notes, Groups and Menu Bar screenshots, and slower preview. Screenshots 1, 3, 4 and 6 retain their original assets and positions.
 
 ## Pricing
 **Tier 4** ($3.99 USD) - One-time purchase
