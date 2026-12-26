@@ -53,7 +53,7 @@ Both local archives and Xcode Cloud builds use the same version-sync script:
 
 ### Optional overrides
 ```sh
-SC_BUILD_NUMBER=160 /bin/sh scripts/sync_project_version.sh
+SC_BUILD_NUMBER="${NEXT_UNUSED_BUILD:?Set the next unused build number}" /bin/sh scripts/sync_project_version.sh
 SC_CI_BUILD_OFFSET=2000 /bin/sh scripts/sync_project_version.sh
 SC_MARKETING_VERSION=1.14.1 /bin/sh scripts/sync_project_version.sh
 ```
@@ -64,7 +64,7 @@ Apple closed version `1.14` to new uploads after approval. Build `158` failed wi
 SC_BUILD_NUMBER=159 SC_MARKETING_VERSION=1.14.1 /bin/sh scripts/sync_project_version.sh
 ```
 
-The checked-in build `159` baseline produces build `160` for the next local archive. Check TestFlight for the latest uploaded build and the App Store for the latest approved version before uploading.
+The 1.14.1 draft uses Xcode Cloud build `160` from commit `eb6ad67`. The checked-in project baseline is `159`, so the default local increment would reuse `160`. Before making another local archive, check TestFlight and set `SC_BUILD_NUMBER` to a higher unused number. Check the latest approved App Store version before uploading.
 
 ## 4. Launch Checklist
 - [ ] Agreements: the Paid Applications Agreement is active in Business.
