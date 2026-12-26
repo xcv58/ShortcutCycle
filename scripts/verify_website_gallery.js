@@ -89,9 +89,11 @@
         release(current);
         gallery.querySelector('.gnext').click();
         const caption = current.querySelector('.gslide-description');
-        // With reduced motion the transition can end before the first caption resize.
+        // With reduced motion both widths can match the viewport before GLightbox
+        // applies its first desktop caption measurement.
         await until(() => visible(current) && !slow.classList.contains('prev')
-            && (window.innerWidth <= 768 || caption.offsetWidth === current.querySelector('img').offsetWidth),
+            && (window.innerWidth <= 768 || (caption.style.maxWidth !== ''
+                && caption.offsetWidth === current.querySelector('img').offsetWidth)),
             'Grid View did not settle');
         const width = caption.offsetWidth;
         release(slow);
