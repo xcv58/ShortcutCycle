@@ -431,6 +431,36 @@ test('translations leave the open gallery intact and late images cannot resize a
     assert.equal(sessions[2].viewer.captionWidth, 900, 'isolate even without a translation between opens');
 });
 
+test('navigating past a slow screenshot keeps only the selected slide visible', () => {
+    const links = [screenshotLink('hud'), screenshotLink('grid')];
+    const handlers = {};
+    let selected;
+    let resized;
+    const viewer = {
+        on(event, handler) { handlers[event] = handler; },
+        openAt(index) { selected = index; },
+        getActiveSlideIndex() { return selected; },
+        resize() { resized = selected; }
+    };
+    setupGallery({ GLightbox: () => viewer }, { querySelectorAll: () => links });
+    links[0].click();
+    selected = 1;
+    // GLightbox applies 'current' before emitting slide_after_load, even when
+    // the user has already moved on. Complete the requests in reverse order.
+    const visible = new Set();
+    function finish(slideIndex) {
+        visible.add(slideIndex);
+        const slideNode = {
+            classList: { remove(name) { if (name === 'current') visible.delete(slideIndex); } }
+        };
+        handlers.slide_after_load({ slideNode, slideIndex });
+    }
+    finish(1);
+    assert.equal(resized, 1);
+    finish(0);
+    assert.deepEqual([...visible], [1]);
+});
+
 test('screenshot links still work when the gallery library is unavailable', async () => {
     const link = screenshotLink('hud');
     await loadReference({

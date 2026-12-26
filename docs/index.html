@@ -769,6 +769,15 @@
                     });
                     galleryOpen = true;
                     lightbox.on('close', () => { galleryOpen = false; });
+                    lightbox.on('slide_after_load', ({ slideNode, slideIndex }) => {
+                        // GLightbox 3.3.1 marks a late slide current even after Next/Previous.
+                        // Keep the user's selection and size the caption when its image arrives.
+                        if (slideIndex !== lightbox.getActiveSlideIndex()) {
+                            slideNode.classList.remove('current');
+                        } else {
+                            lightbox.resize();
+                        }
+                    });
                     lightbox.openAt(index);
                 });
             });
@@ -781,6 +790,15 @@
         .glightbox-clean .gslide-description {
             background: var(--surface);
             color: var(--text-primary);
+        }
+
+        /* GLightbox reads dimensions immediately after writing them. Even the
+           site's 0.01ms reduced-motion transitions defer sizing by a frame. */
+        @media (prefers-reduced-motion: reduce) {
+            .glightbox-clean .gslide-image img,
+            .glightbox-clean .gslide-description {
+                transition-property: none;
+            }
         }
 
         .glightbox-clean .gslide-title {
