@@ -48,7 +48,6 @@ struct MenuBarView: View {
     @StateObject private var launchAtLogin = LaunchAtLoginManager.shared
     @ObservedObject private var appDistribution = AppDistributionMonitor.shared
     @AppStorage("appTheme") private var appTheme: AppTheme = .system
-    @AppStorage(WelcomeExperiencePolicy.hasDismissedWelcomeKey) private var hasDismissedWelcome = false
 
     var selectedLanguage: String = "system"
     #if DEBUG
@@ -237,12 +236,6 @@ struct MenuBarView: View {
             MenuBarButton(title: "Send Feedback...".localized(language: selectedLanguage), icon: "bubble.left", iconOnly: true) {
                 dismiss()
                 openURL(AppSupportLinks.feedback)
-            }
-            if WelcomeExperiencePolicy.shouldShowReplayControl(hasDismissedWelcome: hasDismissedWelcome) {
-                MenuBarButton(title: "Show welcome again".localized(language: selectedLanguage), icon: "sparkles", iconOnly: true) {
-                    WelcomeExperiencePolicy.prepareReplay()
-                    showSettings(.groups)
-                }
             }
             Divider().frame(height: 16)
                 .padding(.horizontal, 4)
