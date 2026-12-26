@@ -78,6 +78,8 @@
 /* Settings Shortcut */
 "Settings Window" = "Einstellungsfenster";
 "Shortcuts" = "Kurzbefehle";
+"Automation Guide" = "Anleitung zur Automatisierung";
+"Opens the automation guide in your browser." = "Öffnet die Anleitung zur Automatisierung im Browser.";
 "Record Shortcut" = "Kurzbefehl aufnehmen";
 "Press Shortcut" = "Kurzbefehl wählen…";
 "Shortcut Already Used" = "Tastenkürzel bereits verwendet";

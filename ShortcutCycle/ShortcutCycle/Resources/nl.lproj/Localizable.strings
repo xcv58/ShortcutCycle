@@ -78,6 +78,8 @@
 /* Settings Shortcut */
 "Settings Window" = "Instellingenvenster";
 "Shortcuts" = "Sneltoetsen";
+"Automation Guide" = "Automatiseringsgids";
+"Opens the automation guide in your browser." = "Opent de automatiseringsgids in je browser.";
 "Record Shortcut" = "Toetscombinatie opnemen";
 "Press Shortcut" = "Voer toetscombinatie in";
 "Shortcut Already Used" = "Sneltoets al in gebruik";

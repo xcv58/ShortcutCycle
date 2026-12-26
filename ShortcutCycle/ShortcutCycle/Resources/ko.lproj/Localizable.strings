@@ -78,6 +78,8 @@
 /* Settings Shortcut */
 "Settings Window" = "설정 창";
 "Shortcuts" = "단축키";
+"Automation Guide" = "자동화 가이드";
+"Opens the automation guide in your browser." = "브라우저에서 자동화 가이드를 엽니다.";
 "Record Shortcut" = "단축키 등록";
 "Press Shortcut" = "단축키 입력";
 "Shortcut Already Used" = "이미 사용 중인 단축키";

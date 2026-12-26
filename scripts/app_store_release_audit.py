@@ -30,8 +30,9 @@ RELEASE_MANIFEST_PATH = PACKAGE_ROOT / "AppStoreRelease.json"
 PROJECT_PATH = PACKAGE_ROOT / "ShortcutCycle.xcodeproj" / "project.pbxproj"
 APP_ICON_PATH = PACKAGE_ROOT / "ShortcutCycle" / "Assets.xcassets" / "AppIcon.appiconset" / "1024.png"
 
-EXPECTED_PREVIEW_COUNT = 3
-EXPECTED_SCREENSHOT_SLOTS = 10
+# Counts for the approved release, independent of the maximum slots in App Store Connect.
+EXPECTED_PREVIEW_COUNT = 1
+EXPECTED_SCREENSHOT_COUNT = 6
 EXPECTED_SCREENSHOT_SIZE = (2880, 1800)
 MAX_PREVIEW_DURATION_SECONDS = 30.0
 MIN_PREVIEW_DURATION_SECONDS = 15.0
@@ -317,8 +318,8 @@ def parse_radio_value(snapshot: str, label: str) -> int | None:
 
 def parse_asc_snapshot(path: Path) -> dict[str, Any]:
     snapshot = path.read_text(encoding="utf-8")
-    preview_count_match = re.search(r"(\d+) of 3 App Previews", snapshot)
-    screenshot_count_match = re.search(r"(\d+) of 10 Screenshots", snapshot)
+    preview_count_match = re.search(r"(\d+) of 3 App Previews?", snapshot)
+    screenshot_count_match = re.search(r"(\d+) of 10 (?:App )?Screenshots?", snapshot)
     version_heading = re.search(r"heading macOS App(?:\s|\u00a0)+Version ([^,\n]+)", snapshot)
 
     preview_names = unique_in_order(re.findall(r"App Preview ([^\n]+?\.mp4)", snapshot))
@@ -347,7 +348,7 @@ def parse_asc_snapshot(path: Path) -> dict[str, Any]:
         "copyright": extract_text_field(snapshot, "Copyright"),
         "save_disabled": "button (disabled) Save" in snapshot,
         "add_for_review_visible": "button Add for Review" in snapshot,
-        "add_build_visible": "button Add Build" in snapshot,
+        "add_build_visible": "button Add Build" in snapshot or "Upload your builds using one of several tools" in snapshot,
         "release_manual": release_manual,
         "release_auto": release_auto,
         "release_after_review": release_after_review,
@@ -461,23 +462,15 @@ def audit_local(local: dict[str, Any]) -> list[Finding]:
         add_finding(findings, "block", "app_icon_missing", "1024px app icon is missing.", local["app_icon"]["path"])
 
     screenshots = local["screenshots"]
-    if len(screenshots) < EXPECTED_SCREENSHOT_SLOTS:
+    if len(screenshots) != EXPECTED_SCREENSHOT_COUNT:
         add_finding(
             findings,
             "block",
-            "too_few_screenshots",
-            f"Only {len(screenshots)} local screenshots found; App Store product page needs {EXPECTED_SCREENSHOT_SLOTS}.",
-        )
-    elif len(screenshots) > EXPECTED_SCREENSHOT_SLOTS:
-        add_finding(
-            findings,
-            "warn",
-            "extra_screenshots",
-            f"{len(screenshots)} local screenshots found for {EXPECTED_SCREENSHOT_SLOTS} App Store slots.",
-            "Add or confirm an upload-order manifest so the release auditor knows which 10 are canonical.",
+            "screenshot_count",
+            f"Expected {EXPECTED_SCREENSHOT_COUNT} release screenshots, found {len(screenshots)}.",
         )
     else:
-        add_finding(findings, "pass", "screenshot_count", f"{EXPECTED_SCREENSHOT_SLOTS} release screenshots selected.")
+        add_finding(findings, "pass", "screenshot_count", f"{len(screenshots)} release screenshots selected.")
 
     all_screenshots = local.get("all_screenshots", [])
     if len(all_screenshots) > len(screenshots) and isinstance(manifest, dict):
@@ -500,9 +493,9 @@ def audit_local(local: dict[str, Any]) -> list[Finding]:
 
     previews = local["preview_videos"]
     if len(previews) != EXPECTED_PREVIEW_COUNT:
-        add_finding(findings, "block", "preview_count", f"Expected {EXPECTED_PREVIEW_COUNT} preview videos, found {len(previews)}.")
+        add_finding(findings, "block", "preview_count", f"Expected {EXPECTED_PREVIEW_COUNT} app preview, found {len(previews)}.")
     else:
-        add_finding(findings, "pass", "preview_count", f"{EXPECTED_PREVIEW_COUNT} preview videos found.")
+        add_finding(findings, "pass", "preview_count", f"{len(previews)} app preview selected.")
 
     docs_by_name = {video["name"]: video for video in local["docs_videos"]}
     for preview in previews:
@@ -645,44 +638,32 @@ def audit_against_asc(local: dict[str, Any], asc: dict[str, Any]) -> list[Findin
     else:
         add_finding(findings, "warn", "asc_version_unknown", "Could not read ASC app version from snapshot.")
 
-    if asc.get("preview_count") == EXPECTED_PREVIEW_COUNT:
-        add_finding(findings, "pass", "asc_preview_count", "ASC shows 3 of 3 app previews.")
-    elif asc.get("preview_count") is None:
-        add_finding(findings, "warn", "asc_preview_count_unknown", "Could not read ASC app preview count from snapshot.")
-    else:
-        add_finding(findings, "block", "asc_preview_count", f"ASC shows {asc['preview_count']} of 3 app previews.")
+    for kind, assets in (("preview", local["preview_videos"]), ("screenshot", local["screenshots"])):
+        expected_names = [asset["name"] for asset in assets]
+        actual_count = asc.get(f"{kind}_count")
+        actual_names = asc.get(f"{kind}_names")
+        if actual_count is None:
+            add_finding(findings, "warn", f"asc_{kind}_count_unknown", f"Could not read the ASC {kind} count.")
+        else:
+            add_finding(
+                findings,
+                "pass" if actual_count == len(expected_names) else "block",
+                f"asc_{kind}_count",
+                f"ASC {kind} count is {actual_count}. The manifest selects {len(expected_names)}.",
+            )
 
-    if asc.get("screenshot_count") == EXPECTED_SCREENSHOT_SLOTS:
-        add_finding(findings, "pass", "asc_screenshot_count", "ASC shows 10 of 10 screenshots.")
-    elif asc.get("screenshot_count") is None:
-        add_finding(findings, "warn", "asc_screenshot_count_unknown", "Could not read ASC screenshot count from snapshot.")
-    else:
-        add_finding(findings, "block", "asc_screenshot_count", f"ASC shows {asc['screenshot_count']} of 10 screenshots.")
-
-    local_preview_names = [video["name"] for video in local["preview_videos"]]
-    if asc.get("preview_names") and asc["preview_names"] == local_preview_names:
-        add_finding(findings, "pass", "asc_preview_order", "ASC preview filenames match local order.")
-    elif asc.get("preview_names"):
-        add_finding(
-            findings,
-            "warn",
-            "asc_preview_order_differs",
-            "ASC preview filenames/order differ from local preview videos.",
-            f"asc={asc['preview_names']} local={local_preview_names}",
-        )
-
-    local_screenshot_names = {screenshot["name"] for screenshot in local["screenshots"]}
-    unknown_asc_screenshots = [name for name in asc.get("screenshot_names", []) if name not in local_screenshot_names]
-    if asc.get("screenshot_names") and not unknown_asc_screenshots:
-        add_finding(findings, "pass", "asc_screenshot_names", "ASC screenshot filenames all exist locally.")
-    elif unknown_asc_screenshots:
-        add_finding(
-            findings,
-            "warn",
-            "asc_screenshot_names_drift",
-            "Some ASC screenshot filenames are not present locally.",
-            f"missing locally: {', '.join(unknown_asc_screenshots)}",
-        )
+        if not actual_names:
+            add_finding(findings, "warn", f"asc_{kind}_names_missing", f"Could not verify ASC {kind} order.")
+        elif actual_names == expected_names:
+            add_finding(findings, "pass", f"asc_{kind}_order", f"ASC {kind} filenames match the manifest in order.")
+        else:
+            add_finding(
+                findings,
+                "warn",
+                f"asc_{kind}_order_differs",
+                f"ASC {kind} filenames or order differ from the manifest.",
+                f"asc={actual_names} local={expected_names}",
+            )
 
     compare_optional_field(findings, release_text, asc, "promotional_text", "Promotional Text")
     compare_optional_field(findings, release_text, asc, "description", "Description")
@@ -697,7 +678,7 @@ def audit_against_asc(local: dict[str, Any], asc: dict[str, Any]) -> list[Findin
             findings,
             "block",
             "asc_build_missing",
-            "ASC still shows Add Build on the version page.",
+            "The version page still requests a build.",
             "Attach/select the release build before submitting for review.",
         )
     else:

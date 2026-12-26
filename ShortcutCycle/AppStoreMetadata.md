@@ -1,5 +1,7 @@
 # App Store Metadata & Marketing Kit
 
+The English (U.S.) [macOS 1.14.1 draft](https://appstoreconnect.apple.com/apps/6758281578/distribution/macos/version/inflight) has the updated release notes, Groups and Menu Bar screenshots, and slower preview. Screenshots 1, 3, 4 and 6 retain their original assets and positions. Select a 1.14.1 build containing [PR #94](https://github.com/xcv58/ShortcutCycle/pull/94) before submitting for review.
+
 ## Pricing
 **Tier 4** ($3.99 USD) - One-time purchase
 
@@ -7,14 +9,17 @@
 ShortcutCycle
 
 ## Subtitle
-Cycle apps by group, instantly.
+Switch between apps you choose
 
 ## Promotional Text
-Stop endlessly tabbing. Group your apps by context—Web, Code, Social—and cycle through them with dedicated hotkeys. Build muscle memory and flow.
 
-## What's New (1.14)
-- Switch between groups and edit group names more smoothly in Settings.
-- Check shortcuts faster when importing settings or restoring a backup.
+Group the Mac apps you use together. Tap one shortcut to switch between them, or hold it to see your choices.
+
+## What's New (1.14.1)
+- Click a group in the menu bar to edit it directly in Settings.
+- See how many apps are running in each group.
+- Find groups more easily in the redesigned Settings sidebar.
+- Fixed an issue where disabled shortcuts could become active after editing or importing settings.
 
 ## App Icon
 `ShortcutCycle/ShortcutCycle/Assets.xcassets/AppIcon.appiconset/1024.png`
@@ -23,51 +28,41 @@ Stop endlessly tabbing. Group your apps by context—Web, Code, Social—and cyc
 [Privacy Policy](https://s.jenny.media/privacy/) (Source: `PRIVACY_POLICY.md`)
 
 ## Description
-**Master your workflow. Stop hunting for windows.**
 
-The standard `Command+Tab` switcher is cluttered. It mixes your music player with your code editor, and your messages with your browser. ShortcutCycle solves this by allowing you to switch between **contexts**, not just lists.
+Switch between the Mac apps you use together with one keyboard shortcut per group.
 
-ShortcutCycle lets you assign a single hotkey to a specific group of apps. Need a browser? Hit your "Web" hotkey. Need to check a deploy? Hit your "Dev" hotkey. If the app is open, it switches to it. If it’s not, it launches it.
+Reading in Safari and taking notes? Put Safari and Notes in a Research group and assign Option-1. Tap it to move between the two, even when you have a dozen other apps open. Give your writing tools a different shortcut and switch back to Research when you need a reference.
 
-It is the fastest way to navigate macOS without taking your hands off the keyboard.
+Tap to switch, hold to preview
 
-### Key Features
+Tap a group’s shortcut to switch apps. Hold it to see your choices in a row or grid. Use the arrow keys to change the selection, then release the shortcut to bring the highlighted app forward. Prefer to switch without a preview? Turn it off in Settings.
 
-**🎯 Context-Aware Switching**
-Don't cycle through 20 open windows to find the one you need.
-* **Web Group:** Cycle between Chrome, Safari, and Edge.
-* **Social Group:** Toggle instantly between Slack, Discord, and Messages.
-* **Creative Group:** Move fluently between Figma, Sketch, and Photoshop.
+Choose how each group works
 
-**⚡️ One-Shortcut Switching**
-Press your shortcut to focus the first app in the group. Press it again to cycle to the next. This builds instant muscle memory—you always know exactly which key brings up your work.
+- Running apps only is the default. Cycle through the apps that are already open. If none are running, ShortcutCycle opens the first app in the group.
+- Choose “All apps (open if needed)” to include closed apps and open them when selected.
+- Put a single app in a “Running apps only” group to show or hide it with the same shortcut.
 
-**🚀 Smart Launching**
-ShortcutCycle acts as both a switcher and a launcher. If you try to cycle to an app that isn't running, ShortcutCycle opens it for you automatically.
+Keep your setup handy
 
-**👀 Beautiful Visual HUD**
-* **Linear View:** A sleek, minimal overlay for quick switching.
-* **Grid View:** A power-user view for larger groups.
-* **Arrow Navigation:** Use keyboard arrows to navigate the grid when you have complex groups.
-* **Invisible Mode:** Turn off the HUD completely for lightning-fast, silent switching.
+- Add apps directly from the Running Apps list or drag them in from Finder.
+- Switch between browser profiles when your browser runs them as separate app instances.
+- Restore an earlier setup from automatic backups or export your settings to move them to another Mac.
 
-**🌍 Native & Global**
-* **Localized:** Native support for 15 languages including English, Japanese, Chinese, German, Spanish, and French.
-* **Accessible:** Named VoiceOver and Voice Control actions for group management, plus High Contrast and Reduced Motion support.
-* **Portable:** Export your configuration to JSON to sync across machines or share with teams.
-
-**Stop digging through your Dock. Download ShortcutCycle and move at the speed of thought.**
-
----
+ShortcutCycle lives in the menu bar, supports 15 languages, and works without an account. Your groups and shortcuts stay on your Mac unless you export them.
 
 ## Keywords
-productivity, window manager, command tab, alt tab, app switcher, workflow, hotkey, automation, launcher, macos, contexts, fast
+
+keyboard,hotkey,shortcuts,launcher,menu bar,groups,toggle,workflow,automation,profiles,quick switch
 
 ## Support URL
 https://s.jenny.media/support/
 
+## Marketing URL
+https://s.jenny.media
+
 ## Copyright
-2026 ShortcutCycle
+2026 Jenny Media LLC
 
 ---
 
@@ -81,143 +76,43 @@ https://s.jenny.media/support/
 
 ### App Review Notes
 
-**Test Instructions:**
-1.  Launch ShortcutCycle.
-2.  Click the menu bar icon and select **Settings...**.
-3.  Create a group (e.g., "Web") and drag Safari and another app into it.
-4.  Record a shortcut (e.g., `Option + 1`).
-5.  Press the shortcut to cycle between the apps. The HUD will appear briefly.
-6.  Verify that the HUD correctly displays the apps and switching works as intended.
+ShortcutCycle runs in the Mac menu bar with no Dock icon. No account, sign-in, or Accessibility permission is required for app switching.
+
+Test switching between two apps
+
+1. Open Safari and TextEdit. Leave both running with a window open in each. The default “Running apps only” mode skips closed apps while another app in the group is running.
+2. Launch ShortcutCycle. If Settings does not open automatically, click the ShortcutCycle menu bar icon and choose Settings.
+3. In Groups, click +, type “Test” and press Return. Under Running Apps, click Safari and TextEdit to add both. Leave Cycling Mode set to “Running apps only”.
+4. Click Keyboard Shortcut and record an unused combination such as Option-1. In General, make sure “Show HUD when switching” is on. Close Settings.
+5. Tap the group shortcut to bring one of the two apps forward. Tap it again to switch to the other. Hold the shortcut to see the preview, then release it to activate the highlighted app.
+
+Additional checks
+
+- In General, assign a different unused shortcut to Settings Window. Try recording that same shortcut for the group. The recorder should explain the conflict and ask for a different shortcut.
+- To test launching a closed app, change the group to “All apps (open if needed)” and quit TextEdit. Select TextEdit from the group preview to reopen it.
+- To test showing and hiding an app, create a separate “Running apps only” group with one running app and its own shortcut. Tap the shortcut while that app is frontmost to hide it. Tap again to bring it back.
 
 ---
 
-## Screencast Scenarios
+## Mac App Store media
 
-We need **3 screencasts**, each **15-30 seconds** long. We will use `KeyCastr` to visualize keystrokes.
+The [release manifest](AppStoreRelease.json) lists the preview and six screenshots in the saved draft order.
 
-### Video 1: Core Switching & One-Line View
-**Theme:** Light (System)
-**Focus:** The "One Key Magic" and linear HUD layout.
+### App preview
 
-1.  **Setup:** A group "Browsers" with 3-4 apps (Safari, Chrome, Arc/Edge).
-2.  **Action:**
-    * Press `Option + 1` repeatedly to cycle through the apps.
-    * Show the **Horizontal List (One Line)** HUD layout.
-    * Demonstrate launching: Close one browser, cycle to it, and show it launching automatically.
-    * *Overlay Text:* "Switch instantly" / "Auto-launch apps".
+[ShortcutCycle.mp4](App%20Store%20Connect%20Assets/Preview%20Videos/ShortcutCycle.mp4) runs for 28.7 seconds at 1920 × 1080 and 30 fps. It shows switching between browsers and writing apps, creating a group, assigning a shortcut and navigating the Utilities grid. The stereo track is silent.
 
-### Video 2: Grid View, Arrow Keys & No-HUD Mode
-**Theme:** Dark
-**Focus:** Handling many apps, keyboard navigation, and "Pro" speed.
+The Settings sequence runs from 7.67 to 24.13 seconds, including both transitions. The poster selected in App Store Connect shows Safari highlighted under “Release to switch” at 2.2 seconds (frame 66 at 30 fps).
 
-1.  **Setup:** A group "Productivity" with 7+ apps (Notes, Calendar, Reminders, Mail, Music, etc.) to trigger the **Grid View**.
-2.  **Action:**
-    * **Grid HUD:** Activate the group. Show the beautiful **Grid Layout** HUD.
-    * **Arrow Keys:** Instead of cycling, use **Right/Down/Left arrow keys** to highlight different apps in the grid. Select one to switch.
-    * **No-HUD High Speed:** Briefly open Menu Bar -> Toggle "Show HUD" **OFF**.
-    * Press shortcut quickly -> Show instant switching (like Command+Tab but faster) without any overlay.
-    * *Overlay Text:* "Grid View for power users" / "Silent Mode for speed".
+### Screenshots
 
-### Video 3: Customization & Localization
-**Theme:** Mixed
-**Focus:** Global support and personalization.
+The six screenshots are 2880 × 1800 sRGB PNGs.
 
-1.  **Setup:** Settings Window open.
-2.  **Action:**
-    * **Theme:** Toggle Appearance from System -> Dark -> Light. Show the UI adapting instantly.
-    * **Language:** Change Language from English -> Japanese -> Chinese (Simplified).
-    * **Result:** Show the UI labels updating in real-time.
-    * End with a shot of the Menu Bar dropdown showing the localized text.
-
----
-
-## Screenshots Guide (Required)
-
-**Goal:** 10 High-Quality Screenshots.
-**Resolution:** **2880 x 1800** (16:10 aspect ratio).
-**Strategy:** Alternating Light/Dark mode.
-
-### Tools & Setup
-Preferred workflow:
-
-```bash
-python3 scripts/generate_screenshots.py
-```
-
-Capture scenes and fixture data are defined in the [screenshot sources](ShortcutCycle/Screenshot/).
-
-The older manual Hammerspoon-based process is no longer the primary path.
-
-### Shot List
-
-**1. Main Window - Light Mode**
-*   **Content**: "Groups" sidebar selected. Populated with "Browsers", "Communication", "Dev".
-*   **Focus**: Clean UI, localized specific group names.
-
-**2. Main Window - Dark Mode**
-*   **Content**: Same as above but in Dark Mode. Maybe different active group.
-
-**3. HUD Overlay - Horizontal List (Light Mode)**
-*   **Action**: Mid-cycle on a group with 3 apps (e.g., Safari, Calendar, Mail).
-*   **Focus**: The sleek, floating one-line HUD.
-
-**4. HUD Overlay - Grid View (Dark Mode)**
-*   **Action**: Mid-cycle on a large group (8+ apps).
-*   **Focus**: The grid layout capability for power users.
-
-**5. Settings - General (Light Mode)**
-*   **Content**: General Settings tab.
-*   **Focus**: Showing "Launch at Login", "Theme", and "Language" options.
-
-**6. Settings - Group Editing (Dark Mode)**
-*   **Content**: Editing a specific group.
-*   **Focus**: Drag & drop UI (if visible/mockable), "Cycle through all apps" toggle.
-
-**7. Menu Bar Dropdown (Light/System)**
-*   **Content**: Menu bar icon clicked, showing the list of groups and toggles.
-*   **Focus**: Quick control access.
-
-**8. Action Shot - "Browsers" (Context)**
-*   **Content**: Desktop with Safari and Chrome visible, HUD overlay cycling between them.
-
-**9. Action Shot - "Coding" (Context)**
-*   **Content**: Visual Studio Code, Terminal, Simulator.
-*   **Focus**: Developer workflow.
-
-**10. Localization Showcase (Mosaic)**
-*   **Content**: A composite of the Settings window in 3-4 different languages (English, Japanese, German, Chinese).
-
-### Built-in Apps to Use
-For consistency and copyright safety, prefer macOS built-in apps or highly recognizable free tools.
-
-**Core macOS Apps:**
-*   **Productivity**: Safari, Mail, Calendar, Reminders, Notes, Freeform.
-*   **Media**: Music, TV, Podcasts, Photos, Books.
-*   **Info**: Maps, Weather, News, Stocks, Home, Find My.
-*   **Utilities**: System Settings, Terminal, Activity Monitor, Calculator, Voice Memos, TextEdit, Preview.
-*   **Communication**: Messages, FaceTime, Contacts.
-
-**Safe 3rd Party**: VS Code, Chrome, Firefox, Slack (common and generally safe for generic context).
-
-### Grouping Strategies for Screenshots
-Use these presets to create realistic looking groups for your screenshots:
-
-1.  **The "Office" Setup (Productivity)**
-    *   *Apps*: Mail, Calendar, Reminders, Notes, Pages.
-    *   *Vibe*: Professional, organized. Good for Light Mode.
-
-2.  **The "Creative" Setup (Visuals)**
-    *   *Apps*: Photos, Music, Freeform, Safari (showing a design site), Preview.
-    *   *Vibe*: Colorful, artistic.
-
-3.  **The "Developer" Setup (Power User)**
-    *   *Apps*: Terminal, VS Code (or Xcode icon), Activity Monitor, System Settings.
-    *   *Vibe*: Technical, dense information. Perfect for **Dark Mode** & **Grid View**.
-
-4.  **The "Social" Setup (Communication)**
-    *   *Apps*: Messages, FaceTime, Mail, Slack.
-    *   *Vibe*: Personal, connected.
-
-5.  **The "Dashboard" Setup (Information)**
-    *   *Apps*: Weather, Stocks, News, Home, Maps.
-    *   *Vibe*: Widget-like, data-heavy. Good for showing off the HUD icons.
+| Order | Filename | Headline |
+| --- | --- | --- |
+| 1 | `01-Browsers.png` | Three browsers. One shortcut. |
+| 2 | `02-Groups.png` | Create your own groups |
+| 3 | `03-Preview.png` | Hold to preview. Release to switch. |
+| 4 | `04-Cycling.png` | Open apps automatically |
+| 5 | `05-Menu-Bar.png` | Always within reach |
+| 6 | `06-Backups.png` | Restore your setup anytime |

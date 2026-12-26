@@ -78,6 +78,8 @@
 /* Settings Shortcut */
 "Settings Window" = "Fenêtre des paramètres";
 "Shortcuts" = "Raccourcis";
+"Automation Guide" = "Guide d’automatisation";
+"Opens the automation guide in your browser." = "Ouvre le guide d’automatisation dans votre navigateur.";
 "Record Shortcut" = "Enregistrer le raccourci";
 "Press Shortcut" = "Saisir un raccourci";
 "Shortcut Already Used" = "Raccourci déjà utilisé";

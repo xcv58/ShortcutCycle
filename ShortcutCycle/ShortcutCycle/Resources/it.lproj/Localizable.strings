@@ -78,6 +78,8 @@
 /* Settings Shortcut */
 "Settings Window" = "Finestra impostazioni";
 "Shortcuts" = "Comandi rapidi";
+"Automation Guide" = "Guida all’automazione";
+"Opens the automation guide in your browser." = "Apre la guida all’automazione nel browser.";
 "Record Shortcut" = "Registra scorciatoia";
 "Press Shortcut" = "Premi scorciatoia";
 "Shortcut Already Used" = "Scorciatoia già in uso";

@@ -77,6 +77,8 @@
 /* Settings Shortcut */
 "Settings Window" = "Settings Window";
 "Shortcuts" = "Shortcuts";
+"Automation Guide" = "Automation Guide";
+"Opens the automation guide in your browser." = "Opens the automation guide in your browser.";
 "Record Shortcut" = "Record Shortcut";
 "Press Shortcut" = "Press Shortcut";
 "Shortcut Already Used" = "Shortcut Already Used";
