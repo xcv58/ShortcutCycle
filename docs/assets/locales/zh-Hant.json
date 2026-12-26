@@ -53,7 +53,7 @@
   "features.profiles.title": "瀏覽器設定檔",
   "features.profiles.body": "當 Chrome、Firefox 或 Edge 把不同設定檔作為獨立實例執行時，ShortcutCycle 會將工作和個人設定檔分開顯示。",
   "features.launch.title": "每個群組都照你的方式",
-  "features.launch.body": "你可以讓群組只包含已開啟的 App，也可以讓它在需要時替你開啟下一個 App。",
+  "features.launch.body": "在選單列查看每個群組中有多少個 App 正在執行。按一下群組即可編輯，選擇只在已開啟的 App 之間切換，或在需要時啟動其他 App。",
   "features.privacy.title": "隱私優先",
   "features.privacy.body": "沒有分析統計，也沒有追蹤。群組和快捷鍵都留在你的 Mac 上，並可隨時匯出副本。",
   "features.backups.title": "自動備份",

@@ -58,7 +58,7 @@
   "features.profiles.title": "ブラウザのプロファイルを区別",
   "features.profiles.body": "Chrome、Firefox、Edgeがプロファイルを別々のインスタンスとして実行している場合、仕事用と個人用を区別できます。",
   "features.launch.title": "グループごとに動作を選択",
-  "features.launch.body": "開いているアプリだけを対象にするか、必要に応じて次のアプリを起動するかを選べます。",
+  "features.launch.body": "メニューバーで、グループごとに起動中のアプリの数を確認できます。グループをクリックして編集し、開いているアプリだけを切り替えるか、必要に応じてアプリを起動するかを選べます。",
   "features.privacy.title": "プライバシーを大切に",
   "features.privacy.body": "利用状況の分析やトラッキングは行いません。グループとショートカットはMac内に保存され、いつでも書き出せます。",
   "features.backups.title": "自動バックアップ",

@@ -1,0 +1,102 @@
+{
+  "captured_at": "2026-12-26T18:48:58Z",
+  "source_commit": "0389c754001d287899184977bd35984e321e1626",
+  "binary_sha256": "97dc781def5fd163e4d252bc9180d9485856bf2c320d68339a399a98a16d958a",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.4\nBuildVersion:\t\t26D5036l",
+  "capture": "Isolated macOS capture build with the 1.14.1 App Store sample groups and production branding. Full Groups window and menu popover captured in both appearances. Browsers is highlighted to show the edit button. The menu popover is centered on the gallery backdrop.",
+  "groups": {
+    "⌥1": "Browsers",
+    "⌥2": "Writing",
+    "⌥3": "Utilities"
+  },
+  "encoder": "1.6.0\nlibsharpyuv: 0.4.2 -mt -sharp_yuv -m 6, 1800x1125 q92 and 900x562 q90",
+  "images": {
+    "group-light": {
+      "width": 2400,
+      "height": 1500,
+      "sha256": "a8e36743d8adc8906bdf14808d72abad888fad61c06fdd477a569671414da633"
+    },
+    "menu-popover-light": {
+      "width": 768,
+      "height": 598,
+      "sha256": "c12f4831c2dcdedcc902952837165d09c8d8b0a002e4e037bab3d1df5b545e6f"
+    },
+    "menu-bar-light": {
+      "width": 1800,
+      "height": 1125,
+      "sha256": "3d6344e7e11a056f1ea8f18d68cc0e6a8ef0f501af9c7fdf4c730ef9b8fa9495"
+    },
+    "group-dark": {
+      "width": 2400,
+      "height": 1500,
+      "sha256": "d02e15e8147604760ac0db2f8aa063eb0e67ab030e85d43e099825a89875f652"
+    },
+    "menu-popover-dark": {
+      "width": 768,
+      "height": 598,
+      "sha256": "3040abba0db006be4711d575e7b769464caa6045ff0003cf4a8d286e39ca896c"
+    },
+    "menu-bar-dark": {
+      "width": 1800,
+      "height": 1125,
+      "sha256": "1d98a69d0ff781b52362d01cce006ef02b920633be8966af56f9992cb874343c"
+    }
+  },
+  "web_images": {
+    "group-dark-small.webp": {
+      "width": 900,
+      "height": 562,
+      "sha256": "e70e14590e2662b0a5fa5f904f20963261596eb9e6624709ed2655e8e4b1284f"
+    },
+    "group-dark.webp": {
+      "width": 1800,
+      "height": 1125,
+      "sha256": "8b3a1dfc056e20b316b19b139bd06c01c78b8ac8bb600999aed8eb87a066b41d"
+    },
+    "group-light-small.webp": {
+      "width": 900,
+      "height": 562,
+      "sha256": "56258f1fce2443e9fb1bd96fc5c33e7849f783857ac9b9f4508f2cb1c68fd26b"
+    },
+    "group-light.webp": {
+      "width": 1800,
+      "height": 1125,
+      "sha256": "9387f9e5ba9e05a40e07cc0b3b3e2b840fdf3d47ea71591b48d55f77192a3208"
+    },
+    "menu-bar-dark-small.webp": {
+      "width": 900,
+      "height": 562,
+      "sha256": "0382709034798480d04df2af4fd30b367a4558f33166f4441f403eef3e03d7bd"
+    },
+    "menu-bar-dark.webp": {
+      "width": 1800,
+      "height": 1125,
+      "sha256": "1a79d4b8d46133933b0a06fe53d5050d50ba27a3d76ebfec3ea29df7c41601f5"
+    },
+    "menu-bar-small.webp": {
+      "width": 900,
+      "height": 562,
+      "sha256": "793a8a10701473b2867357d59bc32c77d065112726f5ce4c3d476a8135efbaed"
+    },
+    "menu-bar.webp": {
+      "width": 1800,
+      "height": 1125,
+      "sha256": "100b628f770a7317d76b923a362547b31840de5f6a7dac4837859d00729dcd2a"
+    }
+  },
+  "featured_demo": {
+    "file": "featured-demo.mp4",
+    "width": 1920,
+    "height": 1080,
+    "sha256": "a2aad915c173c491ed3b92c0a06b565089731bdd4c679e1b9aafd87dc885972c",
+    "frames": 1092,
+    "fps": 30,
+    "encoder": "libx264 -crf 23 -preset slow -pix_fmt yuv420p -movflags +faststart, silent",
+    "source_commit": "5273f1357ffebfdea47bc7ed5086b28539bda566",
+    "sources": {
+      "featured-master.mp4": "6f099c5b69d6460c277cab3127de41d40aa8c185e5c8bfde86b1cfc928110aad",
+      "settings.mov": "5879e75fae7798ef9b29d0ac3b32ffb02561a655969becd2407e64c6a9f04c9b"
+    },
+    "edit": "Use frames 0–177 of featured-master.mp4, then the 494-frame Settings sequence from the slower 1.14.1 preview with the website backdrop and logo. Resume the master at frame 576 through frame 995. Frame numbers start at zero."
+  }
+}

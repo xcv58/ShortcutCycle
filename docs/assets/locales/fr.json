@@ -58,7 +58,7 @@
   "features.profiles.title": "Profils de navigateur distincts",
   "features.profiles.body": "Quand Chrome, Firefox ou Edge exécute ses profils dans des instances distinctes, ShortcutCycle différencie vos profils professionnels et personnels.",
   "features.launch.title": "Chaque groupe à votre façon",
-  "features.launch.body": "Choisissez de parcourir uniquement les apps ouvertes ou d’autoriser le lancement de la suivante au besoin.",
+  "features.launch.body": "La barre des menus indique combien d’apps sont ouvertes dans chaque groupe. Cliquez sur un groupe pour le modifier et choisir de passer uniquement d’une app ouverte à l’autre ou de lancer des apps au besoin.",
   "features.privacy.title": "Vos données restent chez vous",
   "features.privacy.body": "Aucune analyse d’usage ni aucun suivi. Vos groupes et raccourcis restent sur votre Mac. Exportez-en une copie quand vous le souhaitez.",
   "features.backups.title": "Sauvegardes automatiques",

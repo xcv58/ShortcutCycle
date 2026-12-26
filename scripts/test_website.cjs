@@ -14,7 +14,12 @@ const pages = Object.fromEntries(['index.html', 'privacy/index.html', 'support/i
 const locales = Object.fromEntries(Object.keys(preferences.languages).map(language => [language,
     JSON.parse(fs.readFileSync(path.join(localesPath, `${language}.json`), 'utf8'))]));
 
-const captureReport = JSON.parse(fs.readFileSync(path.join(root, 'marketing/screenshots/1.13/capture-report.json'), 'utf8'));
+function loadCaptureReport(version) {
+    return JSON.parse(fs.readFileSync(path.join(root, 'marketing/screenshots', version, 'capture-report.json'), 'utf8'));
+}
+
+const originalGallery = loadCaptureReport('1.13');
+const captureReport = loadCaptureReport('1.14.1');
 
 function webpWidth(bytes, file) {
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF', file);
@@ -47,7 +52,11 @@ function assertGalleryAsset(source, width, bytes, optimizerOutputs, nativeImages
 test('gallery screenshots have real responsive assets and alternative text', () => {
     const optimizerOutputs = new Set(JSON.parse(execFileSync('python3',
         [path.join(root, 'scripts/optimize_images.py'), '--list-output'], { encoding: 'utf8' })));
-    const nativeImages = captureReport.web_images;
+    // Only Groups and Menu Bar were recaptured for 1.14.1.
+    const refreshed = ['group-light', 'group-dark', 'menu-bar', 'menu-bar-dark']
+        .flatMap(name => [`${name}.webp`, `${name}-small.webp`]);
+    assert.deepEqual(Object.keys(captureReport.web_images).sort(), refreshed.sort());
+    const nativeImages = { ...originalGallery.web_images, ...captureReport.web_images };
     const gallery = [...pages['index.html'].matchAll(/<a\b(?=[^>]*\bdata-gallery="screenshots")[^>]*>[\s\S]*?<\/a>/g)];
     assert.equal(gallery.length, 6);
     const assets = new Set();
@@ -91,6 +100,7 @@ test('the enlarged gallery uses the controls provided by the bundled stylesheet'
 
 test('shortcut examples match the groups in the screenshots', () => {
     const { groups } = captureReport;
+    assert.deepEqual(groups, originalGallery.groups);
     const list = pages['index.html'].match(/<ul class="shortcut-examples">([\s\S]*?)<\/ul>/)[1];
     const examples = [...list.matchAll(/<kbd[^>]*>(.*?)<\/kbd>\s*<strong[^>]*>(.*?)<\/strong>/g)];
     assert.deepEqual(examples.map(([, shortcut, name]) => [shortcut, name]), Object.entries(groups));
@@ -98,6 +108,18 @@ test('shortcut examples match the groups in the screenshots', () => {
         const faq = strings['faq.gettingStarted.createAnswer'];
         assert.ok(faq.includes('⌥1') && faq.includes(groups['⌥1']), language);
     }
+});
+
+test('the featured demo and its duration match the captured walkthrough', () => {
+    const demo = captureReport.featured_demo;
+    const url = `assets/videos/${demo.file}`;
+    const media = fs.readFileSync(path.join(root, 'docs', url));
+    assert.equal(createHash('sha256').update(media).digest('hex'), demo.sha256);
+    const section = pages['index.html'].match(/<section id="demos"[\s\S]*?<\/section>/)[0];
+    assert.ok(section.includes(`href="${url}"`));
+    const seconds = Math.round(demo.frames / demo.fps);
+    const duration = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    assert.ok(section.includes(duration), `Expected the demo badge to show ${duration}`);
 });
 
 test('the homepage presents the examples, gallery, features, demo and help in order', () => {
