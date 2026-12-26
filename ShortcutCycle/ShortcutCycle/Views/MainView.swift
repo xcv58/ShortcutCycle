@@ -8,12 +8,13 @@ import ShortcutCycleCore
 // MARK: - Main View
 
 struct MainView: View {
+    var notificationCenter: NotificationCenter = .default
     @EnvironmentObject var store: GroupStore
     @AppStorage("selectedLanguage") private var selectedLanguage = "system"
     @AppStorage("appTheme") private var appTheme: AppTheme = .system
     @EnvironmentObject var localeObserver: LocaleObserver
     @State private var selectedTab = URLSettingsTab.groups.rawValue
-    @State private var showDeleteConfirmation = false
+    @State private var groupPendingDeletion: AppGroup?
     @State private var showRecoveryBackups = false
     @State private var confirmDefaultGroups = false
     @State private var latestRecoveryBackup: BackupFile?
@@ -53,10 +54,12 @@ struct MainView: View {
                 selectedTab = pendingTab.rawValue
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .deleteGroupRequested)) { _ in
-            showDeleteConfirmation = true
+        .onReceive(notificationCenter.publisher(for: .deleteGroupRequested)) { _ in
+            // The menu bar can change the selection while the confirmation is open.
+            guard groupPendingDeletion == nil else { return }
+            groupPendingDeletion = store.selectedGroup
         }
-        .onReceive(NotificationCenter.default.publisher(for: .settingsTabRequested)) { notification in
+        .onReceive(notificationCenter.publisher(for: .settingsTabRequested)) { notification in
             guard let raw = notification.object as? String,
                   let tab = URLSettingsTab(rawValue: raw) else {
                 return
@@ -65,16 +68,19 @@ struct MainView: View {
             ShortcutCycleURLNavigationState.markSettingsTabHandled(tab)
         }
         .confirmationDialog(
-            "Delete '\(store.selectedGroup?.name ?? "")'?",
-            isPresented: $showDeleteConfirmation
-        ) {
+            "Delete '\(groupPendingDeletion?.name ?? "")'?",
+            isPresented: Binding(
+                get: { groupPendingDeletion != nil },
+                set: { if !$0 { groupPendingDeletion = nil } }
+            ),
+            presenting: groupPendingDeletion
+        ) { target in
             Button("Delete".localized(language: selectedLanguage), role: .destructive) {
-                if let group = store.selectedGroup {
-                    store.deleteGroup(group)
-                }
+                guard let group = store.groups.first(where: { $0.id == target.id }) else { return }
+                store.deleteGroup(group)
             }
             Button("Cancel".localized(language: selectedLanguage), role: .cancel) {}
-        } message: {
+        } message: { _ in
             Text("This action cannot be undone.".localized(language: selectedLanguage))
         }
         // Let macOS style the native tabs and toolbar, including Liquid Glass

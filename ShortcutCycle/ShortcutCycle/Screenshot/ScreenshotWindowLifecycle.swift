@@ -137,12 +137,14 @@ enum ScreenshotWindowLifecycle {
             screenshotLaunchAtLogin: true,
             screenshotThemeOverride: arguments.theme
         )
+        // Only the fixture's selected row should be highlighted during capture.
+        .allowsHitTesting(false)
         .environment(\.controlActiveState, .key)
         .environmentObject(store)
 
         let hostingController = NSHostingController(rootView: rootView)
         let window = ScreenshotPopoverCaptureWindow(
-            contentRect: NSRect(origin: .zero, size: NSSize(width: 280, height: 400)),
+            contentRect: NSRect(origin: .zero, size: NSSize(width: MenuBarLayout.width, height: 400)),
             styleMask: [.borderless],
             backing: .buffered,
             defer: false
@@ -150,8 +152,9 @@ enum ScreenshotWindowLifecycle {
         window.contentViewController = hostingController
         window.isReleasedWhenClosed = false
         window.isMovable = false
-        window.backgroundColor = .clear
-        window.isOpaque = false
+        // The standalone capture has no MenuBarExtra to draw its themed background.
+        window.backgroundColor = .windowBackgroundColor
+        window.isOpaque = true
         window.hasShadow = false
         window.ignoresMouseEvents = true
         window.sharingType = .readOnly

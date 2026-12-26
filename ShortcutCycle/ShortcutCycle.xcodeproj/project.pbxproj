@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		DA94B0112F301C110042E749 /* Localizable.stringsdict in Resources */ = {isa = PBXBuildFile; fileRef = DA94B0102F301C110042E749 /* Localizable.stringsdict */; };
+		DA94B0122F301C110042E749 /* Localizable.stringsdict in Resources */ = {isa = PBXBuildFile; fileRef = DA94B0102F301C110042E749 /* Localizable.stringsdict */; };
 		017 /* KeyboardShortcuts in Frameworks */ = {isa = PBXBuildFile; productRef = 901 /* KeyboardShortcuts */; };
 		A1B200022F70000100C0DE01 /* ShortcutSuggestion.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B200012F70000100C0DE01 /* ShortcutSuggestion.swift */; };
 		A1B200032F70000100C0DE01 /* ShortcutSuggestion.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B200012F70000100C0DE01 /* ShortcutSuggestion.swift */; };
@@ -119,6 +121,15 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		DA94B0002F301C110042E749 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.stringsdict; name = "en"; path = "en.lproj/Localizable.stringsdict"; sourceTree = "<group>"; };
+		DA94B0012F301C110042E749 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.stringsdict; name = "ar"; path = "ar.lproj/Localizable.stringsdict"; sourceTree = "<group>"; };
+		DA94B0022F301C110042E749 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.stringsdict; name = "de"; path = "de.lproj/Localizable.stringsdict"; sourceTree = "<group>"; };
+		DA94B0032F301C110042E749 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.stringsdict; name = "es"; path = "es.lproj/Localizable.stringsdict"; sourceTree = "<group>"; };
+		DA94B0042F301C110042E749 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.stringsdict; name = "fr"; path = "fr.lproj/Localizable.stringsdict"; sourceTree = "<group>"; };
+		DA94B0052F301C110042E749 /* nl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.stringsdict; name = "nl"; path = "nl.lproj/Localizable.stringsdict"; sourceTree = "<group>"; };
+		DA94B0062F301C110042E749 /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.stringsdict; name = "pl"; path = "pl.lproj/Localizable.stringsdict"; sourceTree = "<group>"; };
+		DA94B0072F301C110042E749 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.stringsdict; name = "pt-BR"; path = "pt-BR.lproj/Localizable.stringsdict"; sourceTree = "<group>"; };
+		DA94B0082F301C110042E749 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.stringsdict; name = "ru"; path = "ru.lproj/Localizable.stringsdict"; sourceTree = "<group>"; };
 		100 /* ShortcutCycle.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ShortcutCycle.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B200012F70000100C0DE01 /* ShortcutSuggestion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutSuggestion.swift; sourceTree = "<group>"; };
 		A1B200042F70000200C0DE01 /* LocalizedKeyboardShortcutRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizedKeyboardShortcutRecorder.swift; sourceTree = "<group>"; };
@@ -268,6 +279,7 @@
 			isa = PBXGroup;
 			children = (
 				DF88A34F2F300B110042E749 /* Localizable.strings */,
+				DA94B0102F301C110042E749 /* Localizable.stringsdict */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -568,6 +580,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				DF88A3A02F300C860042E749 /* Localizable.strings in Resources */,
+				DA94B0112F301C110042E749 /* Localizable.stringsdict in Resources */,
 				DF88A3A92F300CA10042E749 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -577,6 +590,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				DF88A38E2F300B110042E749 /* Localizable.strings in Resources */,
+				DA94B0122F301C110042E749 /* Localizable.stringsdict in Resources */,
 				DF88A38F2F300B110042E749 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -703,6 +717,22 @@
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
+		DA94B0102F301C110042E749 /* Localizable.stringsdict */ = {
+			isa = PBXVariantGroup;
+			children = (
+				DA94B0002F301C110042E749 /* en */,
+				DA94B0012F301C110042E749 /* ar */,
+				DA94B0022F301C110042E749 /* de */,
+				DA94B0032F301C110042E749 /* es */,
+				DA94B0042F301C110042E749 /* fr */,
+				DA94B0052F301C110042E749 /* nl */,
+				DA94B0062F301C110042E749 /* pl */,
+				DA94B0072F301C110042E749 /* pt-BR */,
+				DA94B0082F301C110042E749 /* ru */,
+			);
+			name = Localizable.stringsdict;
+			sourceTree = "<group>";
+		};
 		DF88A34F2F300B110042E749 /* Localizable.strings */ = {
 			isa = PBXVariantGroup;
 			children = (

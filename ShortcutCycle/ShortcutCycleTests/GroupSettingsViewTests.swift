@@ -15,6 +15,49 @@ final class GroupSettingsViewTests: XCTestCase {
         _ = GroupSettingsView()
     }
 
+    func testSidebarShortensSpaceWithoutLosingTheFullAccessibleShortcut() {
+        let key = KeyboardShortcuts.Shortcut(.space, modifiers: [.control, .option, .shift, .command])
+        let details = GroupSidebarDetails(shortcut: key, appCount: 12, language: "en")
+
+        let narrow = details.labels(fitting: 122)
+        XCTAssertEqual(narrow.keys, "⌃⌥⇧⌘␣")
+        XCTAssertEqual(narrow.count, "12 apps")
+        XCTAssertEqual(details.labels(fitting: 200).keys, key.description)
+        let fullKeys = ShortcutDisplayFormatter.formattedShortcut(key)
+        XCTAssertEqual(details.fullDescription, "\(fullKeys), 12 apps")
+    }
+
+    func testSidebarUsesSelectedLanguageForPluralFormsAndAccessibility() {
+        let cases = [
+            ("ar", 1, "تطبيق واحد"), ("ar", 2, "تطبيقان"),
+            ("ru", 0, "0 приложений"), ("ru", 1, "1 приложение"),
+            ("ru", 2, "2 приложения"), ("ru", 5, "5 приложений"),
+            ("ru", 11, "11 приложений"), ("ru", 21, "21 приложение"),
+            ("pl", 1, "1 aplikacja"), ("pl", 2, "2 aplikacje"),
+            ("pl", 5, "5 aplikacji"), ("pl", 12, "12 aplikacji"),
+            ("pl", 21, "21 aplikacji"), ("pl", 22, "22 aplikacje"),
+            ("fr", 0, "0 app"), ("tr", 5, "5 uygulama"), ("ja", 5, "5 アプリ")
+        ]
+        for (language, count, expected) in cases {
+            let details = GroupSidebarDetails(shortcut: nil, appCount: count, language: language)
+            XCTAssertEqual(details.labels(fitting: 300).count, expected)
+            XCTAssertEqual(details.labels(fitting: 60).count, String(count))
+            XCTAssertTrue(details.fullDescription.hasSuffix(", " + expected), details.fullDescription)
+        }
+    }
+
+    func testSidebarKeepsTheCountWhenTheLocalizedLabelDoesNotFit() {
+        let empty = GroupSidebarDetails(shortcut: nil, appCount: 0, language: "en")
+        XCTAssertEqual(empty.fullDescription, "No shortcut, 0 apps")
+        XCTAssertEqual(empty.labels(fitting: 122).keys, "No shortcut")
+        XCTAssertEqual(empty.labels(fitting: 122).count, "0 apps")
+
+        let single = GroupSidebarDetails(shortcut: nil, appCount: 1, language: "en")
+        XCTAssertEqual(single.labels(fitting: 200).count, "1 app")
+        XCTAssertEqual(single.labels(fitting: 85).count, "1")
+        XCTAssertEqual(single.fullDescription, "No shortcut, 1 app")
+    }
+
     func testCustomShortcutRecorderRequiresAFunctionalModifier() {
         XCTAssertFalse(
             ShortcutRecorderInput.isRecordable(

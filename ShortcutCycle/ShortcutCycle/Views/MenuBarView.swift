@@ -4,14 +4,60 @@ import ShortcutCycleCore
 #endif
 import KeyboardShortcuts
 
+/// Shared widths keep the header and rows aligned even without a shortcut.
+enum MenuBarLayout {
+    static let width: CGFloat = 384
+    static let runningWidth: CGFloat = 68
+    static let shortcutWidth: CGFloat = 68
+    static let toggleWidth: CGFloat = 42
+    static let rowHeight: CGFloat = 40
+
+    // MenuBarExtra sizes its window on the first layout pass, before a
+    // ScrollView can report its content height. Give it an exact size up front.
+    static func listHeight(groupCount: Int) -> CGFloat {
+        groupCount == 0 ? 52 : CGFloat(min(groupCount, 10)) * rowHeight
+    }
+}
+
+struct MenuBarGroupSummary {
+    let running: Int
+    let total: Int
+
+    init(group: AppGroup, runningBundleIDs: Set<String>) {
+        total = group.apps.count
+        running = group.apps.reduce(into: 0) { count, app in
+            if runningBundleIDs.contains(app.bundleIdentifier) { count += 1 }
+        }
+    }
+
+    var fraction: String {
+        total == 0 ? "—" : "\(running)/\(total)"
+    }
+
+    func description(language: String) -> String {
+        guard total > 0 else { return "No apps in this group yet.".localized(language: language) }
+        return String(format: "%ld of %ld running".localized(language: language), running, total)
+    }
+}
+
+/// Keep small labels legible when a bright window shows through the menu.
+private struct MenuBarDetailStyle: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        if environment.colorScheme == .dark || environment.colorSchemeContrast == .increased {
+            return .primary
+        }
+        return .primary.opacity(0.8)
+    }
+}
+
 /// Menu bar popover view showing quick access to groups
 struct MenuBarView: View {
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @EnvironmentObject var store: GroupStore
     @StateObject private var launchAtLogin = LaunchAtLoginManager.shared
     @ObservedObject private var appDistribution = AppDistributionMonitor.shared
     @AppStorage("appTheme") private var appTheme: AppTheme = .system
-    @AppStorage(WelcomeExperiencePolicy.hasDismissedWelcomeKey) private var hasDismissedWelcome = false
 
     var selectedLanguage: String = "system"
     #if DEBUG
@@ -21,7 +67,7 @@ struct MenuBarView: View {
     var screenshotThemeOverride: AppTheme? = nil
     #endif
     
-    @State private var listHeight: CGFloat = 0
+    var openSettings: @MainActor (URLSettingsTab?) -> Void = ShortcutCycleURLRouter.openSettingsFromOutsideView
     @State private var runningBundleIDs = Set<String>()
 
     private var effectiveTheme: AppTheme {
@@ -30,44 +76,6 @@ struct MenuBarView: View {
         #else
         appTheme
         #endif
-    }
-
-    // MARK: - Group list sizing
-
-    /// Approximate rendered height of a single `MenuBarGroupRow`
-    /// (body-font HStack with `.padding(.vertical, 6)` → ~29pt).
-    /// Update this if the row's padding or typography changes.
-    private static let groupRowHeight: CGFloat = 29
-
-    /// Maximum number of group rows visible without scrolling.
-    /// Beyond this the ScrollView scrolls; the popover never grows further.
-    private static let maxVisibleGroupRows = 10
-
-    /// Height of the "No groups created yet" placeholder.
-    private static let emptyGroupListHeight: CGFloat = 60
-
-    /// Upper bound on the group-list frame — hard cap that always applies,
-    /// regardless of whether the measured height arrived yet.
-    private static var groupListMaxHeight: CGFloat {
-        CGFloat(maxVisibleGroupRows) * groupRowHeight
-    }
-
-    /// First-paint height estimate for the group list.
-    ///
-    /// `MenuBarExtra` sizes its host window from the initial layout pass,
-    /// which runs before `GeometryReader` can report the measured content
-    /// height via `HeightPreferenceKey`. Falling back to `nil` there was
-    /// non-deterministic across machines and sometimes produced a 0-height
-    /// ScrollView that clipped all groups. Seeding the frame with a
-    /// group-count-derived estimate gives the first pass a concrete size;
-    /// the preference-driven update below then refines it to the exact
-    /// measured value.
-    private var estimatedListHeight: CGFloat {
-        let count = store.groups.count
-        let estimated = count == 0
-            ? Self.emptyGroupListHeight
-            : CGFloat(count) * Self.groupRowHeight
-        return min(estimated, Self.groupListMaxHeight)
     }
 
     private var launchAtLoginBinding: Binding<Bool> {
@@ -81,158 +89,22 @@ struct MenuBarView: View {
     }
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Header
-            HStack {
-                Text(appDistribution.channel.applicationName)
-                    .font(.headline)
-                    .foregroundStyle(.primary)
-                if appDistribution.shouldShowStatus,
-                   let titleKey = appDistribution.channel.titleKey {
-                    Text(titleKey.localized(language: selectedLanguage))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(appDistribution.channel.usesWarningColor ? .orange : Color.accentColor)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(
-                            Capsule()
-                                .fill(
-                                    appDistribution.channel.usesWarningColor
-                                        ? Color.orange.opacity(0.14)
-                                        : Color.accentColor.opacity(0.14)
-                                )
-                        )
-                }
-                Spacer()
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            
+        VStack(spacing: 0) {
+            header
             Divider()
-            
-            // Groups list
-            ScrollView {
-                VStack(spacing: 0) {
-                    if store.groups.isEmpty {
-                        Text("No groups created yet".localized(language: selectedLanguage))
-                            .foregroundColor(.secondary)
-                            .padding()
-                    } else {
-                        ForEach(store.groups) { group in
-                            #if DEBUG
-                            MenuBarGroupRow(
-                                group: group,
-                                runningBundleIDs: runningBundleIDs,
-                                screenshotHighlighted: group.id == screenshotHighlightedGroupID
-                            )
-                            #else
-                            MenuBarGroupRow(
-                                group: group,
-                                runningBundleIDs: runningBundleIDs
-                            )
-                            #endif
-                        }
-                    }
-                }
-                .background(
-                    GeometryReader { geo in
-                         Color.clear.preference(key: HeightPreferenceKey.self, value: geo.size.height)
-                    }
-                )
-            }
-            .frame(height: listHeight > 0 ? min(listHeight, Self.groupListMaxHeight) : estimatedListHeight)
-            .onPreferenceChange(HeightPreferenceKey.self) { height in
-                listHeight = height
-            }
-            
-            Divider()
-            
-            // Preferences
-            #if DEBUG
-            if ScreenshotMode.usesSyntheticControls {
-                HStack(spacing: 12) {
-                    Text("Open at Login".localized(language: selectedLanguage))
-                    Spacer()
-                    ScreenshotAccentSwitch(isOn: launchAtLoginBinding.wrappedValue)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-            } else {
-                Toggle("Open at Login".localized(language: selectedLanguage), isOn: launchAtLoginBinding)
-                    .toggleStyle(SwitchToggleStyle(tint: Color(nsColor: .controlAccentColor)))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-            }
-            #else
-            Toggle("Open at Login".localized(language: selectedLanguage), isOn: launchAtLoginBinding)
-                .toggleStyle(SwitchToggleStyle(tint: Color(nsColor: .controlAccentColor)))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-            #endif
-            
-            Divider()
+            groupList
                 .padding(.vertical, 4)
-            
-            // Theme selection
-            HStack(spacing: 0) {
-                Text("Appearance".localized(language: selectedLanguage))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 14)
-                
-                Spacer()
-                
-                HStack(spacing: 2) {
-                    ForEach(AppTheme.allCases) { theme in
-                        Button {
-                            #if DEBUG
-                            guard screenshotThemeOverride == nil else { return }
-                            #endif
-                            guard appTheme != theme else { return }
-                            appTheme = theme
-                            store.configurationDidChange()
-                        } label: {
-                            Image(systemName: theme.icon)
-                                .font(.system(size: 14))
-                                .frame(width: 28, height: 28)
-                                .background(effectiveTheme == theme ? Color.accentColor : Color.clear)
-                                .foregroundColor(effectiveTheme == theme ? .white : .primary)
-                                .cornerRadius(6)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .help(theme.displayName.localized(language: selectedLanguage))
-                    }
-                }
-                .padding(.horizontal, 8)
-            }
-            .padding(.vertical, 4)
-            
             Divider()
+            preferences
                 .padding(.vertical, 4)
-            
-            // Settings button
-            MenuBarButton(title: "Settings...".localized(language: selectedLanguage), icon: "gear") {
-                ShortcutCycleURLRouter.openSettingsFromOutsideView()
-            }
-
-            MenuBarButton(title: "Send Feedback...".localized(language: selectedLanguage), icon: "bubble.left") {
-                openURL(AppSupportLinks.feedback)
-            }
-
-            if WelcomeExperiencePolicy.shouldShowReplayControl(hasDismissedWelcome: hasDismissedWelcome) {
-                MenuBarButton(title: "Show welcome again".localized(language: selectedLanguage), icon: "sparkles") {
-                    WelcomeExperiencePolicy.prepareReplay()
-                    ShortcutCycleURLRouter.openSettingsFromOutsideView(tab: .groups)
-                }
-            }
-
-            MenuBarButton(title: "Quit".localized(language: selectedLanguage), icon: "power") {
-                NSApplication.shared.terminate(nil)
-            }
+            Divider()
+            actions
+                .padding(.top, 4)
         }
-        .frame(width: 280)
-        .background(VisualEffectView(material: .popover, blendingMode: .behindWindow))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .frame(width: MenuBarLayout.width)
+        // MenuBarExtra already draws the window material. Only override its appearance.
         .background(WindowAppearanceApplier(colorScheme: effectiveTheme.colorScheme))
         .preferredColorScheme(effectiveTheme.colorScheme)
         .onAppear {
@@ -244,6 +116,142 @@ struct MenuBarView: View {
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
             refreshRunningBundleIDs()
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 0) {
+            if Bundle.main.bundleURL.pathExtension == "app",
+               let icon = NSImage(named: NSImage.applicationIconName) {
+                Image(nsImage: icon)
+                    .resizable()
+                    .frame(width: 28, height: 28)
+                    .padding(.trailing, 6)
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(appDistribution.channel.applicationName)
+                    .font(.headline)
+                if appDistribution.shouldShowStatus, let titleKey = appDistribution.channel.titleKey {
+                    Text(titleKey.localized(language: selectedLanguage))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(appDistribution.channel.usesWarningColor ? Color.orange : Color.accentColor)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            if !store.groups.isEmpty {
+                Text("Running".localized(language: selectedLanguage))
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(MenuBarDetailStyle())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: MenuBarLayout.runningWidth)
+                    .padding(.trailing, MenuBarLayout.shortcutWidth + MenuBarLayout.toggleWidth)
+            }
+        }
+        .padding(.leading, 6)
+        .frame(minHeight: 40)
+    }
+
+    @ViewBuilder
+    private var groupList: some View {
+        if store.groups.isEmpty {
+            Text("No groups created yet".localized(language: selectedLanguage))
+                .foregroundStyle(MenuBarDetailStyle())
+                .frame(height: MenuBarLayout.listHeight(groupCount: 0))
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(store.groups) { group in
+                        MenuBarGroupRow(
+                            group: group,
+                            summary: MenuBarGroupSummary(group: group, runningBundleIDs: runningBundleIDs),
+                            selectedLanguage: selectedLanguage,
+                            highlighted: isHighlighted(group)
+                        ) {
+                            store.selectedGroupId = group.id
+                            showSettings(.groups)
+                        }
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: MenuBarLayout.listHeight(groupCount: store.groups.count))
+        }
+    }
+
+    private func isHighlighted(_ group: AppGroup) -> Bool {
+        #if DEBUG
+        screenshotHighlightedGroupID == group.id
+        #else
+        false
+        #endif
+    }
+
+    private var preferences: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Label("Open at Login".localized(language: selectedLanguage), systemImage: "power")
+                Spacer()
+                MenuBarSwitch(title: "Open at Login".localized(language: selectedLanguage), isOn: launchAtLoginBinding)
+            }
+            .frame(height: 36)
+
+            HStack {
+                Label("Appearance".localized(language: selectedLanguage), systemImage: "circle.lefthalf.filled")
+                Spacer()
+                Picker("Appearance".localized(language: selectedLanguage), selection: themeBinding) {
+                    ForEach(AppTheme.allCases) { theme in
+                        let title = theme.displayName.localized(language: selectedLanguage)
+                        Image(systemName: theme.icon)
+                            .accessibilityLabel(title)
+                            .help(title)
+                            .tag(theme)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 118)
+                .padding(.trailing, 5)
+            }
+            .frame(height: 36)
+        }
+        .padding(.leading, 9)
+    }
+
+    private var themeBinding: Binding<AppTheme> {
+        Binding(get: { effectiveTheme }, set: { theme in
+            #if DEBUG
+            guard screenshotThemeOverride == nil else { return }
+            #endif
+            guard appTheme != theme else { return }
+            appTheme = theme
+            store.configurationDidChange()
+        })
+    }
+
+    private func showSettings(_ tab: URLSettingsTab?) {
+        dismiss()
+        openSettings(tab)
+    }
+
+    private var actions: some View {
+        HStack(spacing: 2) {
+            MenuBarButton(title: "Settings...".localized(language: selectedLanguage), icon: "gear") {
+                showSettings(nil)
+            }
+            Spacer(minLength: 0)
+            MenuBarButton(title: "Send Feedback...".localized(language: selectedLanguage), icon: "bubble.left", iconOnly: true) {
+                dismiss()
+                openURL(AppSupportLinks.feedback)
+            }
+            Divider().frame(height: 16)
+                .padding(.horizontal, 4)
+            MenuBarButton(title: "Quit".localized(language: selectedLanguage), icon: "power") {
+                NSApplication.shared.terminate(nil)
+            }
         }
     }
 
@@ -265,146 +273,152 @@ struct MenuBarView: View {
 
 }
 
-/// A generic menu bar button with hover effect
-struct MenuBarButton: View {
+private struct MenuBarButton: View {
     let title: String
     let icon: String
+    var iconOnly = false
     let action: () -> Void
     @State private var isHovering = false
-    
+
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Image(systemName: icon)
+                    .foregroundStyle(MenuBarDetailStyle())
                     .frame(width: 16)
-                Text(title)
-                Spacer()
+                if !iconOnly { Text(title) }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 9)
+            .frame(height: 32)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(isHovering ? Color.accentColor : Color.clear)
-        .foregroundColor(isHovering ? .white : .primary)
-        .onHover { hovering in
-            isHovering = hovering
-        }
+        .background(isHovering ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 8))
+        .onHover { isHovering = $0 }
+        .accessibilityLabel(title)
+        .help(title)
     }
 }
 
-/// A single group row in the menu bar view
-struct MenuBarGroupRow: View {
-    let group: AppGroup
-    let runningBundleIDs: Set<String>
-    #if DEBUG
-    var screenshotHighlighted: Bool = false
-    #endif
-    @EnvironmentObject var store: GroupStore
-    @AppStorage("selectedLanguage") private var selectedLanguage = "system"
-    @State private var isHovering = false
-    
-    var body: some View {
-        #if DEBUG
-        let highlighted = screenshotHighlighted || isHovering
-        #else
-        let highlighted = isHovering
-        #endif
+private struct MenuBarSwitch: View {
+    let title: String
+    @Binding var isOn: Bool
 
-        HStack(spacing: 8) {
-            // Enable/Disable Toggle
+    var body: some View {
+        Group {
             #if DEBUG
             if ScreenshotMode.usesSyntheticControls {
-                ScreenshotAccentSwitch(isOn: group.isEnabled, size: .mini)
+                ScreenshotAccentSwitch(isOn: isOn, size: .mini)
             } else {
-                Toggle("", isOn: Binding(
-                    get: { group.isEnabled },
-                    set: { _ in store.toggleGroupEnabled(group) }
-                ))
-                .toggleStyle(SwitchToggleStyle(tint: Color(nsColor: .controlAccentColor)))
-                .tint(.accentColor)
-                .labelsHidden()
-                .controlSize(.mini)
-                .accessibilityLabel(group.name)
-                .accessibilityHint(
-                    group.isEnabled
-                        ? "Disable group".localized(language: selectedLanguage)
-                        : "Enable group".localized(language: selectedLanguage)
-                )
+                control
             }
             #else
-            Toggle("", isOn: Binding(
+            control
+            #endif
+        }
+        .frame(width: MenuBarLayout.toggleWidth)
+    }
+
+    private var control: some View {
+        Toggle(title, isOn: $isOn)
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .labelsHidden()
+            .accessibilityLabel(title)
+    }
+}
+
+extension KeyboardShortcuts.Shortcut {
+    @MainActor
+    var compactGroupLabel: String {
+        key == .space ? modifiers.ks_symbolicRepresentation + "␣" : description
+    }
+}
+
+private struct MenuBarShortcutBadge: View {
+    let shortcut: KeyboardShortcuts.Shortcut
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(verbatim: shortcut.description)
+            Text(verbatim: shortcut.compactGroupLabel)
+                .minimumScaleFactor(0.7)
+        }
+        .font(.callout.weight(.medium))
+        .lineLimit(1)
+        .foregroundStyle(MenuBarDetailStyle())
+        .padding(.horizontal, 5)
+        .padding(.vertical, 2)
+        .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
+    }
+}
+
+private struct MenuBarGroupRow: View {
+    let group: AppGroup
+    let summary: MenuBarGroupSummary
+    let selectedLanguage: String
+    let highlighted: Bool
+    let edit: () -> Void
+    @EnvironmentObject private var store: GroupStore
+    @State private var isHovering = false
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        let editTitle = String(format: "Edit %@".localized(language: selectedLanguage), group.name)
+        let shortcut = KeyboardShortcuts.getShortcut(for: group.shortcutName)
+        let toggleTitle = (group.isEnabled ? "Disable group" : "Enable group").localized(language: selectedLanguage)
+        HStack(spacing: 0) {
+            Button(action: edit) {
+                HStack(spacing: 0) {
+                    Image(systemName: "folder.fill")
+                        .foregroundStyle(group.isEnabled ? Color.accentColor : .gray)
+                        .frame(width: 18)
+                        .padding(.leading, 8)
+                        .accessibilityHidden(true)
+                    Text(verbatim: group.name)
+                        .fontWeight(.medium)
+                        .lineLimit(1)
+                        .foregroundStyle(group.isEnabled ? .primary : .secondary)
+                        .padding(.leading, 6)
+                    Spacer(minLength: 3)
+                    Image(systemName: "pencil")
+                        .foregroundStyle(Color.accentColor)
+                        .opacity(isHovering || isFocused || highlighted ? 1 : 0)
+                    Text(verbatim: summary.fraction)
+                        .font(.callout.monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .foregroundStyle(MenuBarDetailStyle())
+                        .frame(width: MenuBarLayout.runningWidth)
+                    ZStack {
+                        if let shortcut {
+                            MenuBarShortcutBadge(shortcut: shortcut)
+                        }
+                    }
+                    .frame(width: MenuBarLayout.shortcutWidth)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .focused($isFocused)
+            .background(isHovering || highlighted ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .onHover { isHovering = $0 }
+            .help(editTitle)
+            .accessibilityLabel(editTitle)
+            .accessibilityValue([
+                summary.description(language: selectedLanguage),
+                shortcut.map(ShortcutDisplayFormatter.formattedShortcut) ?? "No shortcut".localized(language: selectedLanguage)
+            ].joined(separator: ", "))
+
+            MenuBarSwitch(title: group.name, isOn: Binding(
                 get: { group.isEnabled },
                 set: { _ in store.toggleGroupEnabled(group) }
             ))
-            .toggleStyle(SwitchToggleStyle(tint: Color(nsColor: .controlAccentColor)))
-            .tint(.accentColor)
-            .labelsHidden()
-            .controlSize(.mini)
-            .accessibilityLabel(group.name)
-            .accessibilityHint(
-                group.isEnabled
-                    ? "Disable group".localized(language: selectedLanguage)
-                    : "Enable group".localized(language: selectedLanguage)
-            )
-            #endif
-            
-            Image(systemName: "folder.fill")
-                .foregroundColor(group.isEnabled ? (highlighted ? .white : .accentColor) : .gray)
-            
-            Text(group.name)
-                .foregroundColor(group.isEnabled ? (highlighted ? .white : .primary) : .secondary)
-            
-            Spacer()
-            
-            if let shortcutString = group.shortcutDisplayString {
-                Text(shortcutString)
-                    .font(.caption)
-                    .foregroundColor(highlighted ? .white.opacity(0.8) : .secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(
-                        highlighted ? Color.white.opacity(0.2) : Color.gray.opacity(0.1)
-                    )
-                    .cornerRadius(4)
-            }
-            
-            if hasRunningApp {
-                Circle()
-                    .fill(group.isEnabled ? (highlighted ? .white : Color.green) : Color.gray)
-                    .frame(width: 6, height: 6)
-                    .accessibilityLabel("Contains a running app".localized(language: selectedLanguage))
-            }
+            .accessibilityHint(toggleTitle)
+            .help(toggleTitle)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
-        .background(highlighted ? Color.accentColor : Color.clear)
-        .contentShape(Rectangle())
-        .onHover { hovering in
-            isHovering = hovering
-        }
-    }
-
-    private var hasRunningApp: Bool {
-        group.apps.contains { runningBundleIDs.contains($0.bundleIdentifier) }
-    }
-}
-
-struct VisualEffectView: NSViewRepresentable {
-    let material: NSVisualEffectView.Material
-    let blendingMode: NSVisualEffectView.BlendingMode
-    
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let visualEffectView = NSVisualEffectView()
-        visualEffectView.material = material
-        visualEffectView.blendingMode = blendingMode
-        visualEffectView.state = .active
-        return visualEffectView
-    }
-    
-    func updateNSView(_ visualEffectView: NSVisualEffectView, context: Context) {
-        visualEffectView.material = material
-        visualEffectView.blendingMode = blendingMode
+        .frame(height: MenuBarLayout.rowHeight)
     }
 }
 
@@ -414,36 +428,32 @@ struct VisualEffectView: NSViewRepresentable {
 }
 
 struct WindowAppearanceApplier: NSViewRepresentable {
-    var colorScheme: ColorScheme?
-    
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        DispatchQueue.main.async {
-            updateWindowAppearance(for: view)
-        }
-        return view
-    }
-    
-    func updateNSView(_ nsView: NSView, context: Context) {
-        DispatchQueue.main.async {
-            updateWindowAppearance(for: nsView)
-        }
-    }
-    
-    private func updateWindowAppearance(for view: NSView) {
-        guard let window = view.window else { return }
-        
-        if let colorScheme = colorScheme {
-            window.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-        } else {
-            window.appearance = nil // Reset to system
-        }
-    }
-}
+    let colorScheme: ColorScheme?
 
-struct HeightPreferenceKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
+    func makeNSView(context: Context) -> AppearanceView {
+        AppearanceView()
+    }
+
+    func updateNSView(_ nsView: AppearanceView, context: Context) {
+        nsView.colorScheme = colorScheme
+    }
+
+    final class AppearanceView: NSView {
+        var colorScheme: ColorScheme? {
+            didSet { applyAppearance() }
+        }
+
+        // MenuBarExtra can finish its first SwiftUI update before it attaches the window.
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            applyAppearance()
+        }
+
+        private func applyAppearance() {
+            guard let window else { return }
+            let name: NSAppearance.Name? = colorScheme.map { $0 == .dark ? .darkAqua : .aqua }
+            guard window.appearance?.name != name else { return }
+            window.appearance = name.flatMap { NSAppearance(named: $0) }
+        }
     }
 }

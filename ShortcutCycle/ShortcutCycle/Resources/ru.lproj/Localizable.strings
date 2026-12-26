@@ -26,8 +26,7 @@
 "Click to add currently open apps to this group." = "Нажмите, чтобы добавить в эту группу открытые сейчас приложения.";
 "No apps in this group yet." = "В этой группе пока нет приложений.";
 "Running Apps" = "Запущенные приложения";
-"app" = "приложение";
-"apps" = "приложения";
+"%ld apps" = "%ld приложения";
 "No apps added yet. Drag apps here or click the drop zone below." = "Приложения еще не добавлены. Перетащите приложения сюда или нажмите на область ниже.";
 "Select a group to edit" = "Выберите группу для редактирования";
 "Drop or click to add apps" = "Перетащите или нажмите, чтобы добавить приложения";
@@ -40,7 +39,9 @@
 "No shortcut" = "Нет сочетания клавиш";
 "Delete group" = "Удалить группу";
 "This action cannot be undone." = "Это действие нельзя отменить.";
-"Contains a running app" = "Содержит запущенное приложение";
+"Running" = "Запущено";
+"%ld of %ld running" = "Запущено %ld из %ld";
+"Edit %@" = "Изменить группу «%@»";
 "Move %@ earlier" = "Переместить %@ вперёд";
 "Move %@ later" = "Переместить %@ назад";
 "Remove %@ from group" = "Удалить %@ из группы";

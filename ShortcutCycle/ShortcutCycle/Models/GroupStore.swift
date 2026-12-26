@@ -185,6 +185,23 @@ public class GroupStore: ObservableObject {
     
     // MARK: - Shortcut Management
 
+    /// Apply a validated editor change. KeyboardShortcuts stores the binding outside `groups`.
+    public func setGroupShortcut(_ shortcut: KeyboardShortcuts.Shortcut?, for groupId: UUID) -> Bool {
+        guard !needsGroupRecovery, let group = groups.first(where: { $0.id == groupId }) else { return false }
+        let previous = KeyboardShortcuts.getShortcut(for: group.shortcutName)
+        guard previous != shortcut else { return false }
+
+        if let previous {
+            rememberShortcut(previous, for: groupId)
+        } else {
+            // A first assignment has no history change to notify the sidebar.
+            objectWillChange.send()
+        }
+        KeyboardShortcuts.setShortcut(shortcut, for: group.shortcutName)
+        configurationDidChange()
+        return true
+    }
+
     public func rememberShortcut(_ shortcut: KeyboardShortcuts.Shortcut, for groupId: UUID) {
         guard let index = groups.firstIndex(where: { $0.id == groupId }) else { return }
 
