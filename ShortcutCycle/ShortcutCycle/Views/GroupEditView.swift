@@ -3,6 +3,7 @@ import SwiftUI
 import ShortcutCycleCore
 #endif
 import AppKit
+import Combine
 import UniformTypeIdentifiers
 import KeyboardShortcuts
 

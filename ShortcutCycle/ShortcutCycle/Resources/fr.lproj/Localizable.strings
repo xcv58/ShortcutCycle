@@ -40,7 +40,9 @@
 "No shortcut" = "Aucun raccourci";
 "Delete group" = "Supprimer le groupe";
 "This action cannot be undone." = "Cette action est irréversible.";
-"Contains a running app" = "Contient une app en cours d’exécution";
+"Running" = "En cours";
+"%ld of %ld running" = "%ld sur %ld en cours d’exécution";
+"Edit %@" = "Modifier %@";
 "Move %@ earlier" = "Déplacer %@ plus tôt";
 "Move %@ later" = "Déplacer %@ plus tard";
 "Remove %@ from group" = "Retirer %@ du groupe";

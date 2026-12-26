@@ -40,7 +40,9 @@
 "No shortcut" = "Sem atalho";
 "Delete group" = "Excluir grupo";
 "This action cannot be undone." = "Esta ação não pode ser desfeita.";
-"Contains a running app" = "Contém um app em execução";
+"Running" = "Em execução";
+"%ld of %ld running" = "%ld de %ld em execução";
+"Edit %@" = "Editar %@";
 "Move %@ earlier" = "Mover %@ para antes";
 "Move %@ later" = "Mover %@ para depois";
 "Remove %@ from group" = "Remover %@ do grupo";

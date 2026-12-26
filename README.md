@@ -93,6 +93,8 @@ We believe tools should be for everyone. ShortcutCycle is built with accessibili
 4. Record a global shortcut (e.g., `Option + 1`).
 5. Press the shortcut to open the first app or cycle between them!
 
+Click a group in the menu bar popup to edit it in Settings, even when its shortcut is disabled. The switch on the right turns that group’s shortcut on or off. Each row shows the first two apps in your chosen order. **Running** counts the whole group, so `2/5` means two of its five apps are open.
+
 > **Tip:** Hold the shortcut key to peek at the HUD and automatically cycle through your apps!
 
 ## Custom URL Scheme (Automation)
@@ -119,7 +121,7 @@ For the full command reference, parameters, and examples, see [URL_SCHEME.md](UR
 
 ## Support
 
-Found a bug or have a feature request? Choose **Send Feedback...** from the menu bar popover or **Settings → General → Feedback & Support** to [open an issue](https://github.com/xcv58/ShortcutCycle/issues) on GitHub.
+Found a bug or have a feature request? Click the **Send Feedback** speech bubble in the menu bar popup or go to **Settings → General → Feedback & Support** to [open an issue](https://github.com/xcv58/ShortcutCycle/issues) on GitHub.
 
 You can also choose **Write a Review...** in the same settings section to share your experience on the Mac App Store.
 

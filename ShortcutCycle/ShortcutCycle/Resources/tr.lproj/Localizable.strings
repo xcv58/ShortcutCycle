@@ -40,7 +40,9 @@
 "No shortcut" = "Kısayol yok";
 "Delete group" = "Grubu sil";
 "This action cannot be undone." = "Bu işlem geri alınamaz.";
-"Contains a running app" = "Çalışan bir uygulama içeriyor";
+"Running" = "Çalışan";
+"%ld of %ld running" = "%2$ld uygulamadan %1$ld tanesi çalışıyor";
+"Edit %@" = "%@ grubunu düzenle";
 "Move %@ earlier" = "%@ öğesini öne taşı";
 "Move %@ later" = "%@ öğesini arkaya taşı";
 "Remove %@ from group" = "%@ öğesini gruptan kaldır";

@@ -40,7 +40,9 @@
 "No shortcut" = "Нет сочетания клавиш";
 "Delete group" = "Удалить группу";
 "This action cannot be undone." = "Это действие нельзя отменить.";
-"Contains a running app" = "Содержит запущенное приложение";
+"Running" = "Запущено";
+"%ld of %ld running" = "Запущено %ld из %ld";
+"Edit %@" = "Изменить группу «%@»";
 "Move %@ earlier" = "Переместить %@ вперёд";
 "Move %@ later" = "Переместить %@ назад";
 "Remove %@ from group" = "Удалить %@ из группы";
