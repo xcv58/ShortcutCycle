@@ -34,6 +34,8 @@
   "gallery.dark": "Sombre",
   "gallery.previous": "Précédent",
   "gallery.next": "Suivant",
+  "gallery.loadError": "Impossible de charger cette capture d’écran.",
+  "gallery.retry": "Réessayer",
   "gallery.lightSelected": "Captures claires sélectionnées",
   "gallery.darkSelected": "Captures sombres sélectionnées",
   "screenshots.hud.light": "Aperçu des apps — clair",

@@ -465,6 +465,67 @@ test('navigating past a slow screenshot keeps only the selected slide visible', 
     assert.deepEqual([...slides[1].classList], ['current', 'screenshot-ready']);
 });
 
+test('a failed preload tries its original theme preview once and offers retry only when selected', () => {
+    const links = [screenshotLink('hud'), screenshotLink('grid')];
+    const thumbnail = links[1].querySelector('img');
+    thumbnail.srcset = 'grid-small.webp 900w, grid.webp 1800w';
+    links[1].href = 'grid.webp';
+    links[1].dataset.title = 'Grid View Light';
+    let errorHandler, selected = 0, notice;
+    const events = {};
+    const viewer = {
+        on(event, handler) { events[event] = handler; },
+        openAt(index) { selected = index; },
+        getActiveSlideIndex() { return selected; },
+        getActiveSlide: () => ({ closest: () => ({ append(panel) { notice = panel; } }) })
+    };
+    const makeNotice = () => {
+        const title = {};
+        const button = Object.assign(new EventTarget(), { dataset: {} });
+        return Object.assign(new EventTarget(), {
+            querySelector: selector => selector === 'strong' ? title : button,
+            remove() { notice = null; }
+        });
+    };
+    setupGallery({ GLightbox: () => viewer }, {
+        querySelectorAll: () => links,
+        getElementById: () => ({ firstElementChild: { cloneNode: makeNotice } })
+    });
+    links[0].click();
+    thumbnail.srcset = 'grid-dark-small.webp 900w, grid-dark.webp 1800w';
+    const slideNode = {
+        isConnected: true, closest: () => null,
+        addEventListener(event, handler, capture) {
+            assert.equal(event, 'error');
+            assert.equal(capture, true);
+            errorHandler = handler;
+        }
+    };
+    events.slide_before_load({ slideNode, slideIndex: 1 });
+    const requests = [];
+    const target = { matches: () => true, set src(url) { requests.push(url); } };
+    errorHandler({ target });
+    errorHandler({ target });
+    assert.deepEqual(requests, ['grid-small.webp']);
+    assert.equal(notice, undefined);
+    selected = 1;
+    events.slide_before_change();
+    assert.equal(notice.querySelector('strong').textContent, 'Grid View Light');
+    selected = 0;
+    events.slide_before_change();
+    assert.equal(notice, null);
+    selected = 1;
+    events.slide_before_change();
+    notice.querySelector('button').dispatchEvent(new Event('click'));
+    assert.equal(notice, null);
+    assert.deepEqual(requests, ['grid-small.webp', 'grid.webp']);
+    errorHandler({ target });
+    assert.deepEqual(requests, ['grid-small.webp', 'grid.webp', 'grid-small.webp']);
+    slideNode.isConnected = false;
+    errorHandler({ target });
+    assert.equal(notice, null);
+});
+
 test('screenshot links still work when the gallery library is unavailable', async () => {
     const link = screenshotLink('hud');
     await loadReference({

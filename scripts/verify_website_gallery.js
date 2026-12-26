@@ -18,6 +18,11 @@
     function release(slide) {
         pending.get(slide).dispatchEvent(new Event('load'));
     }
+    function fail(slide) {
+        const image = pending.get(slide);
+        pending.delete(slide);
+        image.dispatchEvent(new Event('error'));
+    }
     function visible(element) {
         const style = getComputedStyle(element);
         return style.visibility === 'visible' && style.display !== 'none' && Number(style.opacity) > 0;
@@ -45,11 +50,21 @@
             && gallery.querySelectorAll('.gslide.current').length === 1, 'Expected the selected image alone');
     }
 
-    document.addEventListener('load', hold, true);
-    try {
+    function openGallery() {
+        pending.clear();
+        document.addEventListener('load', hold, true);
         document.querySelector('a.glightbox').click();
         gallery = document.querySelector('.glightbox-container');
-        const slides = [...gallery.querySelectorAll('.gslide')];
+        return [...gallery.querySelectorAll('.gslide')];
+    }
+    async function closeGallery() {
+        document.removeEventListener('load', hold, true);
+        gallery?.querySelector('.gclose').click();
+        if (gallery) await until(() => !gallery.isConnected, 'The gallery failed to close');
+    }
+
+    try {
+        const slides = openGallery();
         const previous = gallery.querySelector('.gprev');
         await verifySelection(slides[0], slides[1], gallery.querySelector('.gnext'));
 
@@ -60,10 +75,27 @@
         previous.click();
         await until(() => !slides[0].classList.contains('prev'), 'Wraparound did not finish');
         await verifySelection(slides.at(-1), slides.at(-2), previous);
-        return 'PASS: forward and wraparound navigation kept only the loader visible while waiting';
-    } finally {
+        await closeGallery();
+
+        // Fail the first full-size image and both sizes of the preloaded neighbor.
+        const [first, second] = openGallery();
+        await until(() => pending.has(first) && pending.has(second), 'Missing image requests');
+        fail(first);
+        fail(second);
+        await until(() => pending.has(first) && pending.has(second), 'Missing smaller image fallbacks');
         document.removeEventListener('load', hold, true);
-        gallery?.querySelector('.gclose').click();
-        if (gallery) await until(() => !gallery.isConnected, 'The gallery failed to close');
+        fail(second);
+        release(first);
+        await until(() => visible(first), 'The smaller image did not appear');
+        const error = () => gallery.querySelector('.screenshot-error');
+        if (error() || pending.get(first).naturalWidth !== 900) throw new Error('Preload interrupted the preview');
+        gallery.querySelector('.gnext').click();
+        await until(() => error() && !visible(gallery.querySelector('.gloader')), 'Failed slide kept loading');
+        error().querySelector('button').click();
+        await until(() => !error() && visible(second) && second.querySelector('img').naturalWidth === 1800,
+            'Retry failed to restore the full screenshot');
+        return 'PASS: forward navigation, wraparound, smaller preview, failed preload and retry';
+    } finally {
+        await closeGallery();
     }
 })();

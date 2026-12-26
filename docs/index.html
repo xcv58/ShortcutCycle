@@ -284,6 +284,13 @@
                         id="screenshot-theme-announcement"></div>
                 </div>
 
+                <div hidden id="screenshot-error-template">
+                    <div class="screenshot-error">
+                        <strong></strong>
+                        <p role="status" data-i18n="gallery.loadError">Couldn’t load this screenshot.</p>
+                        <button type="button" class="gbtn" data-i18n="gallery.retry">Try again</button>
+                    </div>
+                </div>
                 <div class="gallery-wrapper">
                     <button class="scroll-btn prev" id="gallery-prev" aria-label="Previous"
                         data-i18n-aria-label="gallery.previous">
@@ -747,6 +754,53 @@
         if (typeof window.GLightbox === 'function') {
             const links = Array.from(document.querySelectorAll('.glightbox'));
             let galleryOpen = false;
+
+            function handleScreenshotErrors(lightbox, slides) {
+                const retries = new Map();
+                let notice;
+
+                function showCurrentError() {
+                    notice?.remove();
+                    const index = lightbox.getActiveSlideIndex();
+                    const retry = retries.get(index);
+                    if (!retry) return;
+
+                    notice = document.getElementById('screenshot-error-template').firstElementChild.cloneNode(true);
+                    notice.querySelector('strong').textContent = slides[index].title;
+                    notice.addEventListener('click', event => event.stopPropagation());
+                    const button = notice.querySelector('button');
+                    button.dataset.taborder = '4'; // Follow GLightbox's three navigation controls.
+                    button.addEventListener('click', () => {
+                        retries.delete(index);
+                        notice.remove();
+                        retry();
+                    });
+                    // Keep the message inside the viewer's touch navigation area.
+                    lightbox.getActiveSlide().closest('.gslider').append(notice);
+                }
+
+                // GLightbox only emits slide_after_load on success. Install a
+                // capture listener before it requests the image or its neighbors.
+                lightbox.on('slide_before_load', ({ slideNode, slideIndex }) => {
+                    const { href, preview } = slides[slideIndex];
+                    let triedPreview = false;
+                    slideNode.addEventListener('error', ({ target }) => {
+                        if (!target.matches('img') || !slideNode.isConnected || slideNode.closest('.glightbox-closing')) return;
+                        if (preview && !triedPreview) {
+                            triedPreview = true;
+                            target.src = preview;
+                            return;
+                        }
+                        retries.set(slideIndex, () => {
+                            triedPreview = false;
+                            target.src = href;
+                        });
+                        if (slideIndex === lightbox.getActiveSlideIndex()) showCurrentError();
+                    }, true);
+                });
+                lightbox.on('slide_before_change', showCurrentError);
+            }
+
             links.forEach((link, index) => {
                 link.addEventListener('click', event => {
                     if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -755,19 +809,25 @@
 
                     // Snapshot the current language and theme on open. A fresh viewer
                     // keeps a late image resize from touching the next session's caption.
-                    const lightbox = window.GLightbox({
-                        elements: links.map(item => ({
+                    const slides = links.map(item => {
+                        const image = item.querySelector('img');
+                        return {
                             href: item.href,
                             title: item.dataset.title,
-                            alt: item.querySelector('img').alt,
+                            alt: image.alt,
+                            preview: image.srcset?.match(/(\S+)\s+900w\b/)?.[1],
                             type: 'image'
-                        })),
+                        };
+                    });
+                    const lightbox = window.GLightbox({
+                        elements: slides,
                         touchNavigation: true,
                         loop: true,
                         autoplayVideos: false,
                         skin: 'clean'
                     });
                     galleryOpen = true;
+                    handleScreenshotErrors(lightbox, slides);
                     lightbox.on('close', () => { galleryOpen = false; });
                     lightbox.on('slide_after_load', ({ slideNode, slideIndex }) => {
                         // GLightbox 3.3.1 marks a slide loaded before the image arrives
@@ -795,8 +855,35 @@
         }
 
         /* An unrelated load can hide the library's spinner via an inline style. */
-        .glightbox-clean:not(.glightbox-closing):not(:has(.gslide.current.screenshot-ready)) .gloader {
+        .glightbox-clean:not(.glightbox-closing):not(:has(.gslide.current.screenshot-ready, .screenshot-error)) .gloader {
             display: block !important;
+        }
+
+        .glightbox-clean:has(.screenshot-error) .gloader {
+            display: none !important;
+        }
+
+        .screenshot-error {
+            position: absolute;
+            inset: 50% auto auto 50%;
+            transform: translate(-50%, -50%);
+            width: min(23rem, 80vw);
+            padding: 1.5rem;
+            border-radius: 1rem;
+            background: var(--surface);
+            color: var(--text-primary);
+            text-align: center;
+        }
+
+        .screenshot-error button {
+            margin-top: 1rem;
+            padding: 0.5rem 1rem;
+            border: 0;
+            border-radius: 0.5rem;
+            background: var(--accent);
+            color: var(--surface);
+            font: inherit;
+            cursor: pointer;
         }
 
         /* Theme-aware GLightbox styles */

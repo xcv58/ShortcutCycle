@@ -34,6 +34,8 @@
   "gallery.dark": "Ciemny",
   "gallery.previous": "Poprzedni",
   "gallery.next": "Następny",
+  "gallery.loadError": "Nie udało się wczytać tego zrzutu ekranu.",
+  "gallery.retry": "Spróbuj ponownie",
   "gallery.lightSelected": "Wybrano jasne zrzuty ekranu",
   "gallery.darkSelected": "Wybrano ciemne zrzuty ekranu",
   "screenshots.hud.light": "Podgląd aplikacji — jasny",

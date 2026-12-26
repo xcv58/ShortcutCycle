@@ -34,6 +34,8 @@
   "gallery.dark": "Donker",
   "gallery.previous": "Vorige",
   "gallery.next": "Volgende",
+  "gallery.loadError": "Deze schermafbeelding kon niet worden geladen.",
+  "gallery.retry": "Opnieuw proberen",
   "gallery.lightSelected": "Lichte schermafbeeldingen geselecteerd",
   "gallery.darkSelected": "Donkere schermafbeeldingen geselecteerd",
   "screenshots.hud.light": "Appvoorbeeld — licht",

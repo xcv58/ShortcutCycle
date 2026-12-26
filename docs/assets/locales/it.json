@@ -34,6 +34,8 @@
   "gallery.dark": "Scuro",
   "gallery.previous": "Precedente",
   "gallery.next": "Successiva",
+  "gallery.loadError": "Impossibile caricare questa schermata.",
+  "gallery.retry": "Riprova",
   "gallery.lightSelected": "Selezionate le schermate chiare",
   "gallery.darkSelected": "Selezionate le schermate scure",
   "screenshots.hud.light": "Anteprima delle app — chiara",

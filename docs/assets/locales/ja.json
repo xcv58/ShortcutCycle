@@ -34,6 +34,8 @@
   "gallery.dark": "ダーク",
   "gallery.previous": "前へ",
   "gallery.next": "次へ",
+  "gallery.loadError": "スクリーンショットを読み込めませんでした。",
+  "gallery.retry": "再試行",
   "gallery.lightSelected": "ライトモードの画像を表示しています",
   "gallery.darkSelected": "ダークモードの画像を表示しています",
   "screenshots.hud.light": "アプリ切り替えのプレビュー：ライト",
