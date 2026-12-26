@@ -197,7 +197,7 @@ public class GroupStore: ObservableObject {
             // A first assignment has no history change to notify the sidebar.
             objectWillChange.send()
         }
-        KeyboardShortcuts.setShortcut(shortcut, for: group.shortcutName)
+        group.storeShortcut(shortcut)
         configurationDidChange()
         return true
     }
@@ -555,6 +555,10 @@ public class GroupStore: ObservableObject {
     public func toggleGroupEnabled(_ group: AppGroup) {
         if let index = groups.firstIndex(where: { $0.id == group.id }) {
             groups[index].isEnabled.toggle()
+            // Release the key immediately, before the asynchronous registration refresh.
+            if !groups[index].isEnabled {
+                KeyboardShortcuts.disable(group.shortcutName)
+            }
             saveGroups()
             NotificationCenter.default.post(name: .shortcutsNeedUpdate, object: nil)
         }

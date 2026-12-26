@@ -155,15 +155,15 @@ class ShortcutManager: @preconcurrency ObservableObject {
         // A shortcut can emit repeated key-down events while its main key is held.
         // Treat a new physical press (one that followed key-up) as distinct, however
         // quickly it occurs, so modifier-held cycling remains responsive.
-        guard !pressedGroupIds.contains(groupId) else {
+        // A retained handler can receive an event queued before the switch was turned off.
+        let store = groupStore
+        guard !pressedGroupIds.contains(groupId),
+              registeredGroupIds.contains(groupId),
+              let group = store.groups.first(where: { $0.id == groupId }),
+              group.isEnabled else {
             return
         }
         pressedGroupIds.insert(groupId)
-
-        let store = groupStore
-        guard let group = store.groups.first(where: { $0.id == groupId }) else {
-            return
-        }
 
         AppSwitcher.shared.handleShortcut(
             for: group,

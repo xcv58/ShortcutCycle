@@ -80,6 +80,15 @@ public struct AppGroup: Identifiable, Codable, Equatable {
     public var shortcutName: KeyboardShortcuts.Name {
         .forGroup(id)
     }
+
+    /// KeyboardShortcuts registers a binding as soon as it saves it, even for a disabled group.
+    @MainActor
+    func storeShortcut(_ shortcut: KeyboardShortcuts.Shortcut?) {
+        KeyboardShortcuts.setShortcut(shortcut, for: shortcutName)
+        if !isEnabled {
+            KeyboardShortcuts.disable(shortcutName)
+        }
+    }
 }
 
 /// Legacy struct for backward compatibility during migration

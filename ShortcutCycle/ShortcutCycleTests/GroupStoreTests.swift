@@ -342,6 +342,28 @@ final class GroupStoreTests: IsolatedShortcutDefaultsTestCase {
         XCTAssertEqual(store.selectedGroup?.recentShortcuts, [ShortcutData(second), ShortcutData(first)])
     }
 
+    func testDisabledGroupKeepsNewShortcutWithoutRegisteringIt() {
+        let group = store.addGroup(name: "Writing")
+        let first = KeyboardShortcuts.Shortcut(.f18, modifiers: [.control, .option, .shift, .command])
+        let next = KeyboardShortcuts.Shortcut(.f19, modifiers: [.control, .option, .shift, .command])
+        KeyboardShortcuts.isEnabled = true
+        defer { KeyboardShortcuts.setShortcut(nil, for: group.shortcutName) }
+
+        XCTAssertTrue(store.setGroupShortcut(first, for: group.id))
+        XCTAssertTrue(KeyboardShortcuts.isEnabled(for: group.shortcutName))
+        store.toggleGroupEnabled(group)
+        XCTAssertFalse(KeyboardShortcuts.isEnabled(for: group.shortcutName))
+
+        XCTAssertTrue(store.setGroupShortcut(next, for: group.id))
+        XCTAssertEqual(KeyboardShortcuts.getShortcut(for: group.shortcutName), next)
+        XCTAssertFalse(KeyboardShortcuts.isEnabled(for: group.shortcutName))
+
+        XCTAssertTrue(store.setGroupShortcut(nil, for: group.id))
+        XCTAssertNil(KeyboardShortcuts.getShortcut(for: group.shortcutName))
+        XCTAssertTrue(store.setGroupShortcut(first, for: group.id))
+        XCTAssertFalse(KeyboardShortcuts.isEnabled(for: group.shortcutName))
+    }
+
     func testRememberShortcutUpdatesAndPersistsGroupHistory() {
         let groupId = store.groups.first!.id
         let shortcut = KeyboardShortcuts.Shortcut(.one, modifiers: [.option])

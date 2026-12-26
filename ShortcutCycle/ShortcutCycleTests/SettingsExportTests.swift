@@ -585,6 +585,18 @@ final class SettingsExportTests: IsolatedShortcutDefaultsTestCase {
         )
     }
 
+    func testImportStoresDisabledShortcutWithoutRegisteringIt() {
+        let group = AppGroup(name: "Disabled", isEnabled: false)
+        let chord = KeyboardShortcuts.Shortcut(.f19, modifiers: [.control, .option, .shift, .command])
+        let export = SettingsExport(groups: [group], shortcuts: [group.id.uuidString: ShortcutData(chord)])
+        KeyboardShortcuts.isEnabled = true
+        defer { KeyboardShortcuts.setShortcut(nil, for: group.shortcutName) }
+
+        XCTAssertNil(export.applyShortcuts { _, _ in nil })
+        XCTAssertEqual(KeyboardShortcuts.getShortcut(for: group.shortcutName), chord)
+        XCTAssertFalse(KeyboardShortcuts.isEnabled(for: group.shortcutName))
+    }
+
     func testImportIsolationPreservesHostShortcutPreferenceAndActiveBinding() throws {
         // The outer suite acts as a disposable host domain for this test.
         let hostName = KeyboardShortcuts.Name("test-host-\(UUID().uuidString)")

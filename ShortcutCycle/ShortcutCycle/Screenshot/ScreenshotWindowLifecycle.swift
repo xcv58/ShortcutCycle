@@ -120,27 +120,8 @@ enum ScreenshotWindowLifecycle {
     }
 
     private static func presentLiveMenuPopoverWindow(arguments: ScreenshotArguments, store: GroupStore) -> NSWindow {
-        let selectedGroupID: UUID? = {
-            switch arguments.menuVariant {
-            case .default:
-                return nil
-            case .selected:
-                return arguments.groupKey.flatMap(ScreenshotFixtureLibrary.groupID(for:))
-                    ?? ScreenshotFixtureLibrary.groupID(for: .utilities)
-            }
-        }()
-
-        let rootView = MenuBarView(
-            selectedLanguage: arguments.language,
-            screenshotHighlightedGroupID: selectedGroupID,
-            screenshotRunningBundleIDs: ScreenshotFixtureLibrary.menuRunningBundleIDs(),
-            screenshotLaunchAtLogin: true,
-            screenshotThemeOverride: arguments.theme
-        )
-        // Only the fixture's selected row should be highlighted during capture.
-        .allowsHitTesting(false)
-        .environment(\.controlActiveState, .key)
-        .environmentObject(store)
+        let rootView = ScreenshotMenuPanel(arguments: arguments)
+            .environmentObject(store)
 
         let hostingController = NSHostingController(rootView: rootView)
         let window = ScreenshotPopoverCaptureWindow(
