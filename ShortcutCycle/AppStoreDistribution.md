@@ -53,18 +53,18 @@ Both local archives and Xcode Cloud builds use the same version-sync script:
 
 ### Optional overrides
 ```sh
-SC_BUILD_NUMBER=155 /bin/sh scripts/sync_project_version.sh
+SC_BUILD_NUMBER=160 /bin/sh scripts/sync_project_version.sh
 SC_CI_BUILD_OFFSET=2000 /bin/sh scripts/sync_project_version.sh
-SC_MARKETING_VERSION=1.14 /bin/sh scripts/sync_project_version.sh
+SC_MARKETING_VERSION=1.14.1 /bin/sh scripts/sync_project_version.sh
 ```
 
-Apple closed the `1.13` upload train after approval and rejected builds `152` through `154`. The project now targets version `1.14` with build `155` as its baseline. To set both values from the previous baseline, run the following command from the `ShortcutCycle/` directory.
+Apple closed version `1.14` to new uploads after approval. Build `158` failed with errors `90186` and `90062`. The project now targets `1.14.1`. To reproduce the version change from the previous baseline, run the following command from the `ShortcutCycle/` directory.
 
 ```sh
-SC_BUILD_NUMBER=155 SC_MARKETING_VERSION=1.14 /bin/sh scripts/sync_project_version.sh
+SC_BUILD_NUMBER=159 SC_MARKETING_VERSION=1.14.1 /bin/sh scripts/sync_project_version.sh
 ```
 
-The checked-in build `155` baseline produces build `156` for the next local archive. Check TestFlight for the latest uploaded build and the App Store for the latest approved version before uploading.
+The checked-in build `159` baseline produces build `160` for the next local archive. Check TestFlight for the latest uploaded build and the App Store for the latest approved version before uploading.
 
 ## 4. Launch Checklist
 - [ ] Agreements: the Paid Applications Agreement is active in Business.
@@ -81,7 +81,7 @@ Before changing App Store Connect, run the local release auditor:
 python3 scripts/app_store_release_audit.py
 ```
 
-The release source of truth is `ShortcutCycle/AppStoreRelease.json`. It declares the target version, preferred App Store Connect build, release policy, App Store text fields, three preview videos, and the canonical 10 screenshots to upload from the generated screenshot set.
+The release source of truth is `ShortcutCycle/AppStoreRelease.json`. It declares the target version, preferred App Store Connect build, release policy, App Store text fields, and ordered media paths. The 1.14.1 draft uses one preview and six screenshots. Use the listed paths because the asset folders also contain older website sources.
 
 For a browser-side comparison, capture the App Store Connect macOS version page with Computer Use, save the accessibility-tree text outside the repo, then pass it to the auditor:
 

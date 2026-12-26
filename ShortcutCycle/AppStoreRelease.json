@@ -1,39 +1,34 @@
 {
-  "version": "1.14",
+  "version": "1.14.1",
   "locale": "en-US",
   "platform": "macOS",
   "appStoreConnect": {
     "appId": "6758281578",
-    "preferredBuild": "155",
+    "preferredBuild": "159",
     "releasePolicy": "automatic",
     "phasedRelease": false
   },
   "text": {
-    "promotionalText": "Stop endlessly tabbing. Group your apps by context - Web, Code, Social - and cycle through them with dedicated hotkeys. Build muscle memory and flow.",
-    "description": "Master your workflow. Stop hunting for windows.\n\nThe standard Command+Tab switcher is cluttered. It mixes your music player with your code editor, and your messages with your browser. ShortcutCycle solves this by allowing you to switch between contexts, not just lists.\n\nShortcutCycle lets you assign a single hotkey to a specific group of apps. Need a browser? Hit your Web hotkey. Need to check a deploy? Hit your Dev hotkey. If the app is open, it switches to it. If it is not, it launches it.\n\nIt is the fastest way to navigate macOS without taking your hands off the keyboard.\n\nKey Features\n\nContext-Aware Switching\nDo not cycle through 20 open windows to find the one you need.\n- Web Group: Cycle between Chrome, Safari, and Edge.\n- Social Group: Toggle instantly between Slack, Discord, and Messages.\n- Creative Group: Move fluently between Figma, Sketch, and Photoshop.\n\nOne-Shortcut Switching\nPress your shortcut to focus the first app in the group. Press it again to cycle to the next. This builds instant muscle memory - you always know exactly which key brings up your work.\n\nSmart Launching\nShortcutCycle acts as both a switcher and a launcher. If you try to cycle to an app that is not running, ShortcutCycle opens it for you automatically.\n\nBeautiful Visual HUD\n- Linear View: A sleek, minimal overlay for quick switching.\n- Grid View: A power-user view for larger groups.\n- Arrow Navigation: Use keyboard arrows to navigate the grid when you have complex groups.\n- Invisible Mode: Turn off the HUD completely for lightning-fast, silent switching.\n\nNative & Global\n- Localized: Native support for 15 languages including English, Japanese, Chinese, German, Spanish, and French.\n- Accessible: Named VoiceOver and Voice Control actions for group management, plus High Contrast and Reduced Motion support.\n- Portable: Export your configuration to JSON to sync across machines or share with teams.\n\nStop digging through your Dock. Download ShortcutCycle and move at the speed of thought.",
-    "whatsNew": "- Switch between groups and edit group names more smoothly in Settings.\n- Check shortcuts faster when importing settings or restoring a backup.",
-    "keywords": "shortcuts, productivity, app switcher, hotkey, automation, workflow, tool, mac, cycle, utility",
+    "promotionalText": "Group the Mac apps you use together. Tap one shortcut to switch between them, or hold it to see your choices.",
+    "description": "Switch between the Mac apps you use together with one keyboard shortcut per group.\n\nReading in Safari and taking notes? Put Safari and Notes in a Research group and assign Option-1. Tap it to move between the two, even when you have a dozen other apps open. Give your writing tools a different shortcut and switch back to Research when you need a reference.\n\nTap to switch, hold to preview\n\nTap a group’s shortcut to switch apps. Hold it to see your choices in a row or grid. Use the arrow keys to change the selection, then release the shortcut to bring the highlighted app forward. Prefer to switch without a preview? Turn it off in Settings.\n\nChoose how each group works\n\n- Running apps only is the default. Cycle through the apps that are already open. If none are running, ShortcutCycle opens the first app in the group.\n- Choose “All apps (open if needed)” to include closed apps and open them when selected.\n- Put a single app in a “Running apps only” group to show or hide it with the same shortcut.\n\nKeep your setup handy\n\n- Add apps directly from the Running Apps list or drag them in from Finder.\n- Switch between browser profiles when your browser runs them as separate app instances.\n- Restore an earlier setup from automatic backups or export your settings to move them to another Mac.\n\nShortcutCycle lives in the menu bar, supports 15 languages, and works without an account. Your groups and shortcuts stay on your Mac unless you export them.",
+    "whatsNew": "- Click a group in the menu bar to edit it directly in Settings.\n- See how many apps are running in each group.\n- Find groups more easily in the redesigned Settings sidebar.\n- Fixed an issue where disabled shortcuts could become active after editing or importing settings.",
+    "keywords": "keyboard,hotkey,shortcuts,launcher,menu bar,groups,toggle,workflow,automation,profiles,quick switch",
     "supportUrl": "https://s.jenny.media/support/",
     "marketingUrl": "https://s.jenny.media",
-    "copyright": "2026 Jenny Media LLC"
+    "copyright": "2026 Jenny Media LLC",
+    "reviewNotes": "ShortcutCycle runs in the Mac menu bar with no Dock icon. No account, sign-in, or Accessibility permission is required for app switching.\n\nTest switching between two apps\n\n1. Open Safari and TextEdit. Leave both running with a window open in each. The default “Running apps only” mode skips closed apps while another app in the group is running.\n2. Launch ShortcutCycle. If Settings does not open automatically, click the ShortcutCycle menu bar icon and choose Settings.\n3. In Groups, click +, type “Test” and press Return. Under Running Apps, click Safari and TextEdit to add both. Leave Cycling Mode set to “Running apps only”.\n4. Click Keyboard Shortcut and record an unused combination such as Option-1. In General, make sure “Show HUD when switching” is on. Close Settings.\n5. Tap the group shortcut to bring one of the two apps forward. Tap it again to switch to the other. Hold the shortcut to see the preview, then release it to activate the highlighted app.\n\nAdditional checks\n\n- In General, assign a different unused shortcut to Settings Window. Try recording that same shortcut for the group. The recorder should explain the conflict and ask for a different shortcut.\n- To test launching a closed app, change the group to “All apps (open if needed)” and quit TextEdit. Select TextEdit from the group preview to reopen it.\n- To test showing and hiding an app, create a separate “Running apps only” group with one running app and its own shortcut. Tap the shortcut while that app is frontmost to hide it. Tap again to bring it back."
   },
   "media": {
     "previewVideos": [
-      "ShortcutCycle/App Store Connect Assets/Preview Videos/1.mp4",
-      "ShortcutCycle/App Store Connect Assets/Preview Videos/2.mp4",
-      "ShortcutCycle/App Store Connect Assets/Preview Videos/3.mp4"
+      "ShortcutCycle/App Store Connect Assets/Preview Videos/ShortcutCycle.mp4"
     ],
     "screenshots": [
-      "ShortcutCycle/App Store Connect Assets/Screenshots/HUD Light.png",
-      "ShortcutCycle/App Store Connect Assets/Screenshots/HUD-Grid Light.png",
-      "ShortcutCycle/App Store Connect Assets/Screenshots/HUD Dark.png",
-      "ShortcutCycle/App Store Connect Assets/Screenshots/HUD-Grid Dark.png",
-      "ShortcutCycle/App Store Connect Assets/Screenshots/Group Light.png",
-      "ShortcutCycle/App Store Connect Assets/Screenshots/General Light.png",
-      "ShortcutCycle/App Store Connect Assets/Screenshots/Automatic Backups.png",
-      "ShortcutCycle/App Store Connect Assets/Screenshots/Automatic Backups Dark.png",
-      "ShortcutCycle/App Store Connect Assets/Screenshots/Multiple Languages.png",
-      "ShortcutCycle/App Store Connect Assets/Screenshots/Menu Bar.png"
+      "ShortcutCycle/App Store Connect Assets/Screenshots/01-Browsers.png",
+      "ShortcutCycle/App Store Connect Assets/Screenshots/02-Groups.png",
+      "ShortcutCycle/App Store Connect Assets/Screenshots/03-Preview.png",
+      "ShortcutCycle/App Store Connect Assets/Screenshots/04-Cycling.png",
+      "ShortcutCycle/App Store Connect Assets/Screenshots/05-Menu-Bar.png",
+      "ShortcutCycle/App Store Connect Assets/Screenshots/06-Backups.png"
     ]
   }
 }

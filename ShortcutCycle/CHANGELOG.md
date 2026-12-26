@@ -2,7 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
-## [1.14] - Unreleased
+## [1.14.1] - Unreleased
+
+### Changed
+- Click a group in the menu bar to edit it in Settings. Each group shows how many of its apps are running.
+- Find groups in the redesigned Settings sidebar and toggle them on the right.
+- Open the Automation Guide from General settings in the selected app language.
+
+### Fixed
+- Disabled shortcuts stay disabled after editing or importing settings.
+
+## [1.14] - Released
 
 ### Changed
 - Group editing reuses macOS shortcut reservations across redraws and checks them again before assigning a shortcut.
