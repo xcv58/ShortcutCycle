@@ -17,6 +17,10 @@ enum ScreenshotWindowLifecycle {
 
     static func present(arguments: ScreenshotArguments) {
         guard let store else { return }
+        if arguments.scene == .menuPopover, AppDistributionMonitor.shared.presentation.icon == nil {
+            fputs("Screenshot capture failed: missing production menu icon.\n", stderr)
+            exit(1)
+        }
 
         if arguments.prefersLiveWindowCapture {
             switch arguments.scene {

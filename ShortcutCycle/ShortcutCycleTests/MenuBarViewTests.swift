@@ -9,6 +9,22 @@ import ShortcutCycleCore
 
 @MainActor
 final class MenuBarViewTests: XCTestCase {
+    #if DEBUG
+    func testScreenshotUsesProductionBrandingWithoutChangingDevOrTestFlight() throws {
+        let capture = AppPresentation.screenshot
+        XCTAssertEqual(capture.channel.applicationName, "ShortcutCycle")
+        XCTAssertNil(capture.channel.titleKey)
+        let icon = try XCTUnwrap(capture.icon)
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: XCTUnwrap(icon.tiffRepresentation)))
+        XCTAssertEqual(bitmap.pixelsWide, 56)
+        XCTAssertEqual(bitmap.pixelsHigh, 56)
+        XCTAssertEqual(bitmap.colorAt(x: 0, y: 0)?.alphaComponent, 0)
+        XCTAssertEqual(bitmap.colorAt(x: 28, y: 28)?.alphaComponent, 1)
+        XCTAssertEqual(AppPresentation.running(.development).channel.applicationName, "ShortcutCycle Dev")
+        XCTAssertEqual(AppPresentation.running(.testFlightBeta).channel.titleKey, "TestFlight Beta")
+    }
+    #endif
+
     private func apps(_ count: Int) -> [AppItem] {
         (0..<count).map { AppItem(bundleIdentifier: "org.example.app\($0)", name: "App \($0)") }
     }

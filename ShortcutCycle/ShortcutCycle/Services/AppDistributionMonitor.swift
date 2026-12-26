@@ -1,10 +1,11 @@
+import AppKit
 import Combine
 import Foundation
 import Security
 
 // MARK: - App Distribution
 
-    /// The channel through which this copy of ShortcutCycle is running.
+/// The channel through which this copy of ShortcutCycle is running.
 enum AppDistributionChannel: Equatable {
     case development
     case testFlightBeta
@@ -67,6 +68,33 @@ enum AppDistributionChannel: Equatable {
     }
 }
 
+/// The capture host may be either a SwiftPM executable or a Dev app.
+/// Resolve name, badges and icon together without changing the real channel.
+@MainActor
+enum AppPresentation {
+    case running(AppDistributionChannel)
+    #if DEBUG
+    case screenshot
+    #endif
+
+    var channel: AppDistributionChannel {
+        switch self {
+        case .running(let channel): return channel
+        #if DEBUG
+        case .screenshot: return .appStore
+        #endif
+        }
+    }
+
+    var icon: NSImage? {
+        #if DEBUG
+        if case .screenshot = self { return ScreenshotMode.applicationIcon }
+        #endif
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return nil }
+        return NSImage(named: NSImage.applicationIconName)
+    }
+}
+
 /// Publishes the channel from the app bundle's signing identity.
 /// TestFlight macOS builds use the `TestFlight Beta Distribution` signing certificate,
 /// while App Store builds remain unbadged.
@@ -76,13 +104,11 @@ final class AppDistributionMonitor: ObservableObject {
 
     @Published private(set) var channel: AppDistributionChannel
 
-    var shouldShowStatus: Bool {
+    var presentation: AppPresentation {
         #if DEBUG
-        // Marketing captures show the released UI in both native and synthetic modes.
-        return !ScreenshotMode.isActive && channel != .appStore
-        #else
-        return channel != .appStore
+        if ScreenshotMode.isActive { return .screenshot }
         #endif
+        return .running(channel)
     }
 
     private init() {

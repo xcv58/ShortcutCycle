@@ -218,13 +218,13 @@ struct GeneralSettingsView: View {
             }
 
             Section {
-                if appDistribution.shouldShowStatus,
-                   let titleKey = appDistribution.channel.titleKey,
-                   let detailKey = appDistribution.channel.detailKey,
-                   let symbolName = appDistribution.channel.symbolName {
+                let channel = appDistribution.presentation.channel
+                if let titleKey = channel.titleKey,
+                   let detailKey = channel.detailKey,
+                   let symbolName = channel.symbolName {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: symbolName)
-                            .foregroundStyle(appDistribution.channel.usesWarningColor ? .orange : Color.accentColor)
+                            .foregroundStyle(channel.usesWarningColor ? .orange : Color.accentColor)
                             .frame(width: 18)
 
                         VStack(alignment: .leading, spacing: 3) {

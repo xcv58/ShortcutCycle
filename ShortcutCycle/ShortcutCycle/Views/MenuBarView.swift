@@ -120,9 +120,9 @@ struct MenuBarView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 0) {
-            if Bundle.main.bundleURL.pathExtension == "app",
-               let icon = NSImage(named: NSImage.applicationIconName) {
+        let presentation = appDistribution.presentation
+        return HStack(spacing: 0) {
+            if let icon = presentation.icon {
                 Image(nsImage: icon)
                     .resizable()
                     .frame(width: 28, height: 28)
@@ -130,12 +130,12 @@ struct MenuBarView: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(appDistribution.channel.applicationName)
+                Text(presentation.channel.applicationName)
                     .font(.headline)
-                if appDistribution.shouldShowStatus, let titleKey = appDistribution.channel.titleKey {
+                if let titleKey = presentation.channel.titleKey {
                     Text(titleKey.localized(language: selectedLanguage))
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(appDistribution.channel.usesWarningColor ? Color.orange : Color.accentColor)
+                        .foregroundStyle(presentation.channel.usesWarningColor ? Color.orange : Color.accentColor)
                 }
             }
             .lineLimit(1)

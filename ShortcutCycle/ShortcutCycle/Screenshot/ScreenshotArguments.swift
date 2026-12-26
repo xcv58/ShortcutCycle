@@ -1,10 +1,23 @@
 #if DEBUG
+import AppKit
 import Foundation
 import SwiftUI
 
 // MARK: - Screenshot Mode
 
 enum ScreenshotMode {
+    // Use the native rendering from scripts/capture_app_icon.swift. The raw
+    // asset catalog PNG has opaque corners that show up in dark mode.
+    @MainActor static let applicationIcon: NSImage? = {
+        #if SWIFT_PACKAGE
+        let bundle = Bundle.module
+        #else
+        let bundle = Bundle.main
+        #endif
+        guard let url = bundle.url(forResource: "ScreenshotAppIcon", withExtension: "png") else { return nil }
+        return NSImage(contentsOf: url)
+    }()
+
     static let isActive = ProcessInfo.processInfo.arguments.contains("--screenshot-scene")
     static var renderStyle: ScreenshotRenderStyle = .synthetic
 
