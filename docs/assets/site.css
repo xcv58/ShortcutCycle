@@ -579,6 +579,20 @@ header {
     font-size: 1.1rem;
 }
 
+.example-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 1.5rem;
+    margin-top: 1rem;
+    text-align: center;
+}
+
+.example-links a {
+    padding-block: 0.75rem;
+    text-underline-offset: 0.2em;
+}
+
 .shortcut-examples {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1087,6 +1101,7 @@ footer {
     transform: scale(0.98);
 }
 
+.example-links a,
 .faq-item a,
 .command-example a {
     color: var(--accent);
