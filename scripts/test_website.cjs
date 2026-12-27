@@ -878,3 +878,86 @@ test('language links retain unrelated parameters and fragments with canonical ch
     assert.equal(preferences.languageURL('https://s.jenny.media/?ref=apps#faq', 'zh-TW'),
         'https://s.jenny.media/?ref=apps#faq');
 });
+
+const origin = 'https://s.jenny.media';
+const docs = path.join(root, 'docs');
+const read = file => fs.readFileSync(path.join(docs, file), 'utf8');
+const loader = read('analytics.js');
+
+function visit(url, canonical, referrer = '') {
+  const scripts = [];
+  // An image is still pending. The browser has not fired window.load.
+  const window = new EventTarget();
+  const document = {
+    referrer,
+    querySelector: selector => selector === 'link[rel="canonical"]' && canonical ? { href: canonical } : null,
+    createElement: tag => ({ tag }),
+    head: { appendChild: script => scripts.push(script) }
+  };
+  vm.runInNewContext(loader, { URL, location: new URL(url), document, window });
+  return { scripts, queue: window.vaq };
+}
+
+test('the production SDK counts only the canonical page, even with late loading and hash navigation', () => {
+  const canonical = origin + '/support/';
+  const url = canonical + '?private=value#anchor';
+  const { scripts, queue } = visit(url, canonical, 'https://jenny.media/');
+  assert.deepEqual(scripts, [{ tag: 'script', src: '/_vercel/insights/script.js', async: true }]);
+  assert.equal(queue.length, 1);
+  const [command, filter] = queue[0];
+  assert.equal(command, 'beforeSend');
+  assert.equal(filter({ type: 'event', url }), null);
+  assert.equal(filter({ type: 'pageview', url }).url, canonical);
+  assert.equal(filter({ type: 'pageview', url: canonical + '#other' }), null);
+});
+
+test('start before window.load and accept direct, origin-only and internal referrals', () => {
+  for (const referrer of ['', 'https://search.example/', origin + '/support/']) {
+    const { scripts, queue } = visit(origin + '/', origin + '/', referrer);
+    assert.equal(scripts.length, 1, referrer);
+    assert.equal(queue[0][0], 'beforeSend');
+  }
+});
+
+test('skip previews, unknown routes and referrals containing private details', () => {
+  for (const args of [
+    ['http://localhost:3000/', origin + '/'],
+    ['https://preview.vercel.app/', 'https://preview.vercel.app/'],
+    [origin + '/unknown/', origin + '/'],
+    [origin + '/', null],
+    [origin + '/', origin + '/', origin + '/?email=private'],
+    [origin + '/', origin + '/', origin + '/#private'],
+    [origin + '/', origin + '/', 'https://search.example/inbox/123'],
+    [origin + '/', origin + '/', 'https://search.example/?private=yes'],
+    [origin + '/', origin + '/', origin + '.example/private'],
+    [origin + '/', origin + '/', origin + ':8443/private'],
+  ]) {
+    assert.deepEqual(visit(...args).scripts, []);
+  }
+});
+
+function checkPage(file, canonical) {
+  const html = read(file);
+  assert.equal((html.match(/<script[^>]+src="(?:\.\.\/|\/)?analytics\.js"/g) || []).length, 1, file);
+  assert.ok(html.includes('name="referrer" content="strict-origin"'), file);
+  assert.ok(html.includes('rel="canonical" href="' + canonical + '"'), file);
+  assert.equal(visit(canonical, canonical).scripts.length, 1, file);
+  return html;
+}
+
+test('all product pages are covered, with no collection on the trial form or verification page', () => {
+  const home = checkPage('index.html', origin + '/');
+  for (const dir of ['support/', 'privacy/']) checkPage(dir + 'index.html', origin + '/' + dir);
+  for (const file of ['v2ex/index.html', 'googlef6abc303c59d9f23.html']) {
+    assert.doesNotMatch(read(file), /analytics\.js|_vercel\/insights/);
+  }
+  const examples = home.split('id="comparison"')[1].split('</section>')[0];
+  for (const [key, resource] of [['guide', 'guides/switch-between-selected-mac-apps'], ['planner', 'tools/mac-shortcut-planner']]) {
+    assert.ok(examples.includes('href="https://jenny.media/en/apps/' + resource + '/" hreflang="en" data-i18n="examples.' + key + '"'));
+  }
+  for (const name of fs.readdirSync(path.join(docs, 'assets/locales')).filter(file => file.endsWith('.json'))) {
+    const copy = JSON.parse(read('assets/locales/' + name));
+    assert.ok(copy['examples.guide'] && copy['examples.planner'], name);
+    assert.match(copy['privacy.analytics'], /Vercel Web Analytics/, name);
+  }
+});

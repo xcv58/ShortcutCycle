@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last Updated: September 30, 2026**
+**Last Updated: December 27, 2026**
 
 **ShortcutCycle** ("we," "us," or "our") respects your privacy. This Privacy Policy describes how we collect, use, and handle your information when you use our application.
 
@@ -10,7 +10,7 @@
 
 ShortcutCycle is a localized macOS utility that operates entirely on your device.
 *   **No Tracking**: We do not track your usage or usage patterns.
-*   **No Analytics**: We do not use third-party analytics services.
+*   **Analytics**: The Mac app uses no analytics. This website counts page views with Vercel Web Analytics, without cookies.
 *   **No Accounts**: You do not need to create an account to use the application.
 
 ## 2. Permissions
