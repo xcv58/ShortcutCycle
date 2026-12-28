@@ -961,3 +961,16 @@ test('all product pages are covered, with no collection on the trial form or ver
     assert.match(copy['privacy.analytics'], /Vercel Web Analytics/, name);
   }
 });
+
+test('support connects each shortcut question to the relevant English resource in every locale', () => {
+    const support = pages['support/index.html'];
+    for (const [key, resource, label] of [
+        ['faq.gettingStarted.createAnswer', 'guides/switch-between-selected-mac-apps/#create-a-group', 'examples.guide'],
+        ['support.shortcuts.answer', 'tools/mac-shortcut-planner/', 'examples.planner'],
+    ]) {
+        const answer = support.split('data-i18n-html="' + key + '"')[1].split('</details>')[0];
+        // Translation replaces the answer's HTML. The link must survive as its sibling.
+        assert.ok(answer.includes('</p><p><a href="https://jenny.media/en/apps/' + resource + '" hreflang="en" data-i18n="' + label + '">'));
+        for (const [lang, strings] of Object.entries(locales)) assert.ok(strings[label], lang);
+    }
+});
