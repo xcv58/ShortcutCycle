@@ -17,30 +17,38 @@ struct GroupListView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Groups list
-            List(selection: selection) {
-                ForEach(store.groups) { group in
-                    GroupRowView(group: group, isSelected: selection.wrappedValue == group.id)
-                        .tag(group.id)
-                        .contextMenu {
-                            Button("Rename".localized(language: selectedLanguage)) {
-                                groupToRename = group
-                                renameText = group.name
-                            }
+            // Group commands can change the selection without giving the list keyboard focus.
+            ScrollViewReader { proxy in
+                List(selection: selection) {
+                    ForEach(store.groups) { group in
+                        GroupRowView(group: group, isSelected: selection.wrappedValue == group.id)
+                            .tag(group.id)
+                            .contextMenu {
+                                Button("Rename".localized(language: selectedLanguage)) {
+                                    groupToRename = group
+                                    renameText = group.name
+                                }
 
-                            Button("Delete".localized(language: selectedLanguage), role: .destructive) {
-                                store.deleteGroup(group)
+                                Button("Delete".localized(language: selectedLanguage), role: .destructive) {
+                                    store.deleteGroup(group)
+                                }
                             }
-                        }
+                    }
+                    .onMove { indices, newOffset in
+                        store.moveGroups(from: indices, to: newOffset)
+                    }
                 }
-                .onMove { indices, newOffset in
-                    store.moveGroups(from: indices, to: newOffset)
+                .listStyle(.sidebar)
+                .scrollContentBackground(.hidden)
+                .background(SettingsChromePalette.sidebarBackground(for: colorScheme))
+                .id(selectedLanguage) // Force redraw of list and context menus when language changes
+                .task(id: selection.wrappedValue) {
+                    // Let the list lay out its rows before revealing the latest selection.
+                    await Task.yield()
+                    guard !Task.isCancelled, let id = selection.wrappedValue else { return }
+                    proxy.scrollTo(id)
                 }
             }
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
-            .background(SettingsChromePalette.sidebarBackground(for: colorScheme))
-            .id(selectedLanguage) // Force redraw of list and context menus when language changes
 
             Divider()
 
