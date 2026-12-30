@@ -168,11 +168,20 @@ function applyTranslations() {
     }
 }
 
-function updateInternalLanguageLinks() {
+function updateLanguageLinks() {
+    const resourceFolder = { 'zh-Hans': 'zh', 'zh-Hant': 'tw' }[currentLanguage] || 'en';
     document.querySelectorAll('a[href]').forEach(link => {
         const href = link.getAttribute('href');
         if (!href || href.startsWith('#')) return;
         const target = new URL(href, window.location.href);
+        if (target.origin === 'https://jenny.media' &&
+            ['examples.guide', 'examples.planner'].includes(link.dataset.i18n)) {
+            // Reuse the authored path and support section across language switches.
+            target.pathname = target.pathname.replace(/^\/(en|zh|tw)\/apps\//, `/${resourceFolder}/apps/`);
+            link.href = target.href;
+            link.hreflang = resourceFolder === 'en' ? 'en' : currentLanguage;
+            return;
+        }
         if (target.origin !== siteBaseURL.origin || !internalPagePaths.has(target.pathname)) return;
         link.href = preferences.languageURL(target.href, currentLanguage);
     });
@@ -216,7 +225,7 @@ async function setLanguage(language, options = {}) {
             } catch { /* Internal links still keep the chosen language. */ }
         }
         if (translations.en) applyTranslations();
-        updateInternalLanguageLinks();
+        updateLanguageLinks();
         if (announce || needsLoading) languageAnnouncement.textContent = failureMessage || translateText('language.changed');
         document.dispatchEvent(new CustomEvent('language-updated', { detail: normalizedLanguage }));
         return true;
@@ -506,7 +515,7 @@ function refreshLanguagePreference() {
     const language = preferences.detectLanguage(preferences.readStorage(languageStorageKey),
         navigator.languages || [navigator.language || 'en'], preferences.languageHint(window.location.search));
     if (language !== currentLanguage) setLanguage(language, { persist: false, announce: false });
-    else updateInternalLanguageLinks();
+    else updateLanguageLinks();
 }
 window.addEventListener('pageshow', event => { if (event.persisted) refreshLanguagePreference(); });
 window.addEventListener('popstate', () => {
