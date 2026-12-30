@@ -295,7 +295,7 @@ test('each export example explains its overwrite behavior before the command', (
 });
 
 // Exercise the real startup and language request handling with a delayed locale response.
-async function loadReference({ initialHash = '', navigate, platform = 'iPhone', screenshots = [] } = {}) {
+async function loadReference({ initialHash = '', navigate, platform = 'iPhone', screenshots = [], resources = [] } = {}) {
     const location = new URL('https://s.jenny.media/?lang=ru' + initialHash);
     const storage = new Map();
     const localStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
@@ -347,6 +347,7 @@ async function loadReference({ initialHash = '', navigate, platform = 'iPhone', 
                 ? control : null;
         },
         querySelectorAll(selector) {
+            if (selector === 'a[href]' || selector === '[data-i18n]') return resources;
             if (selector === '.screenshot-variant' || selector === '.glightbox') return screenshots;
             return selector === '[data-command-url]' ? examples : [];
         },
@@ -962,7 +963,7 @@ test('all product pages are covered, with no collection on the trial form or ver
   }
 });
 
-test('support connects each shortcut question to the relevant English resource in every locale', () => {
+test('support includes working English fallback links outside the translated answers', () => {
     const support = pages['support/index.html'];
     for (const [key, resource, label] of [
         ['faq.gettingStarted.createAnswer', 'guides/switch-between-selected-mac-apps/#create-a-group', 'examples.guide'],
@@ -972,5 +973,28 @@ test('support connects each shortcut question to the relevant English resource i
         // Translation replaces the answer's HTML. The link must survive as its sibling.
         assert.ok(answer.includes('</p><p><a href="https://jenny.media/en/apps/' + resource + '" hreflang="en" data-i18n="' + label + '">'));
         for (const [lang, strings] of Object.entries(locales)) assert.ok(strings[label], lang);
+    }
+});
+
+test('homepage and support links follow each language change and retain the guide section', async () => {
+    const resources = Object.values(pages).flatMap(html => Array.from(
+        html.matchAll(/<a href="(https:\/\/jenny\.media\/en\/apps\/[^"]+)" hreflang="en" data-i18n="(examples\.(?:guide|planner))"/g),
+        ([, href, i18n]) => ({ href, hreflang: 'en', dataset: { i18n }, getAttribute(key) { return this[key]; } })
+    ));
+    assert.equal(resources.length, 4);
+    const originals = resources.map(link => link.href);
+    const { window } = await loadReference({ resources });
+    for (const lang of ['zh-Hans', 'zh-Hant', 'de', 'zh-CN', 'en']) {
+        await window.ShortcutCycleI18n.setLanguage(lang);
+        const locale = preferences.normalizeLanguage(lang);
+        const [folder, hreflang] = {
+            'zh-Hans': ['zh', 'zh-Hans'], 'zh-Hant': ['tw', 'zh-Hant']
+        }[locale] || ['en', 'en'];
+        resources.forEach((link, i) => {
+            assert.equal(link.href, originals[i].replace('/en/', '/' + folder + '/'));
+            assert.equal(link.hreflang, hreflang);
+            assert.equal(link.textContent, locales[locale][link.dataset.i18n]);
+            if (folder !== 'en') assert.doesNotMatch(link.textContent, /英文/);
+        });
     }
 });
